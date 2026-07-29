@@ -13,7 +13,7 @@ export interface KtxDatabase extends DuLieuMau {
   __version: number;
 }
 
-const PHIEN_BAN = 6;
+const PHIEN_BAN = 7;
 
 function taoMoi(): KtxDatabase {
   return { __version: PHIEN_BAN, ...sinhDuLieuMau() };

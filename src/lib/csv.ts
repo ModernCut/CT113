@@ -1,8 +1,11 @@
 /**
  * TIỆN ÍCH CSV — phục vụ chức năng Nhập / Xuất dữ liệu.
  *
- * Lưu ý quan trọng về tiếng Việt: file CSV phải có BOM (﻿) ở đầu,
+ * Lưu ý quan trọng về tiếng Việt: file CSV phải có BOM (U+FEFF) ở đầu,
  * nếu không Excel trên Windows sẽ hiển thị sai dấu tiếng Việt.
+ *
+ * Trong mã nguồn, BOM luôn được viết bằng escape thay vì dán ký tự thật —
+ * ký tự thật vô hình trong trình soạn thảo nên rất dễ bị xóa nhầm hoặc nhân đôi.
  */
 
 /** Bọc giá trị theo chuẩn RFC 4180: nhân đôi dấu nháy kép, bọc ngoặc khi cần. */
@@ -26,7 +29,7 @@ export function taoCsv<T>(duLieu: T[], cot: CotXuat<T>[]): string {
       cot.map((c) => boc(c.lay ? c.lay(row) : (row as Record<string, unknown>)[c.khoa])).join(','),
     );
   }
-  return '﻿' + dong.join('\r\n');
+  return '\uFEFF' + dong.join('\r\n');
 }
 
 /** Kích hoạt tải file xuống máy người dùng. */
@@ -52,7 +55,7 @@ export function xuatCsv<T>(duLieu: T[], cot: CotXuat<T>[], tenFile: string): voi
  * Tự xử lý: BOM, dấu nháy kép lồng nhau, xuống dòng trong ô, CRLF và LF.
  */
 export function docCsv(noiDung: string): Record<string, string>[] {
-  const text = noiDung.replace(/^﻿/, '');
+  const text = noiDung.replace(/^\uFEFF/, '');
   const dong: string[][] = [];
   let o: string[] = [];
   let cur = '';

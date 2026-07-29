@@ -14,11 +14,16 @@ import { GiuongMockService, PhongMockService } from './phong.service';
 import { ThietBiMockService } from './tai-san.service';
 import { YeuCauSuaChuaMockService } from './sua-chua.service';
 import { DotDangKyMockService } from './dot-dang-ky.service';
+import { DangKyMockService } from './dang-ky.service';
 
 export { tinhQuyCho } from './phong.service';
 export { VI_TRI_KHO } from './tai-san.service';
 export type { ThamSoChuyenTrangThai } from './sua-chua.service';
 export type { DotDangKyCoThongKe } from './dot-dang-ky.service';
+export type {
+  DieuKienDangKy, DonCuaToi, GiuongChonDuoc, KetQuaKiemTraDieuKien,
+  LoaiPhongKhaDung, PhienGiuCho, PhongChonDuoc,
+} from './dang-ky.service';
 
 /* ── Danh mục học vụ ── */
 
@@ -150,3 +155,14 @@ export const dotDangKyService = new DotDangKyMockService();
 export const giaPhongService = new CrudMockService<GiaPhong>({
   bang: 'giaPhong', khoaChinh: 'maGiaPhong', truongTimKiem: ['maGiaPhong', 'maLoaiPhong'],
 });
+
+
+/* ── P3 Bước 2: Đăng ký KTX và giữ chỗ ── */
+
+/**
+ * Điều phối luồng đăng ký (hồ sơ). Thao tác trên trạng thái giường được ủy
+ * quyền cho giuChoService — xem đầu file dang-ky.service.ts về phân vai.
+ */
+export const dangKyService = new DangKyMockService();
+
+export { giuChoService } from './giu-cho.service';

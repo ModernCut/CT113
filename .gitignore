@@ -3,3 +3,9 @@ dist
 .env
 *.local
 .DS_Store
+
+# Bộ nhớ đệm biên dịch tăng dần của TypeScript (sinh ra bởi `tsc -b`)
+*.tsbuildinfo
+
+# Thiết lập cục bộ của Claude Code trên máy từng người
+.claude/

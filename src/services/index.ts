@@ -27,10 +27,15 @@ export const {
   giuongService, nhanVienService,
   kyLuatService, loaiThietBiService, thietBiService, yeuCauSuaChuaService,
   dotDangKyService, giaPhongService,
+  dangKyService, giuChoService,
 } = mockServices;
 
 export { VI_TRI_KHO } from './mock';
 export type { ThamSoChuyenTrangThai, DotDangKyCoThongKe } from './mock';
+export type {
+  DieuKienDangKy, DonCuaToi, GiuongChonDuoc, KetQuaKiemTraDieuKien,
+  LoaiPhongKhaDung, PhienGiuCho, PhongChonDuoc,
+} from './mock';
 
 /** BR-01: hàm tính quỹ chỗ — luôn tính lại tại thời điểm gọi, không cache. */
 export const { tinhQuyCho } = mockServices;

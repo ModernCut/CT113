@@ -114,7 +114,7 @@ export async function chay() {
     { khoa: 'hoTen', tieuDe: 'hoTen' },
     { khoa: 'diaChi', tieuDe: 'diaChi' },
   ]);
-  check('CSV có BOM cho Excel đọc đúng tiếng Việt', csv.startsWith('﻿'));
+  check('CSV có BOM cho Excel đọc đúng tiếng Việt', csv.startsWith('\uFEFF'));
   const doc = docCsv(csv);
   check('Đọc lại đúng nội dung có dấu và có dấu phẩy',
     doc.length === 3 && doc[0].hoTen === sv[0].hoTen && doc[0].diaChi === sv[0].diaChi);

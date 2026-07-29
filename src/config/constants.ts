@@ -21,11 +21,45 @@ export const CAU_HINH = {
   KICH_THUOC_FILE_TOI_DA_MB: 5,
   /** BR-03: lệ phí được làm tròn LÊN theo bội số này. */
   LAM_TRON_LE_PHI: 1_000,
+  /** BR-03: tiền thế chân tài sản, thu một lần theo học kỳ. */
+  TIEN_THE_CHAN_TAI_SAN: 300_000,
   /** Hợp đồng còn <= số ngày này được coi là "Sắp hết hạn". */
   NGUONG_SAP_HET_HAN_NGAY: 30,
 } as const;
 
 export const KICH_THUOC_FILE_TOI_DA_BYTE = CAU_HINH.KICH_THUOC_FILE_TOI_DA_MB * 1024 * 1024;
+
+/**
+ * BR-02 — THỜI GIAN GIỮ CHỖ, TÍNH BẰNG GIÂY.
+ *
+ * ►►► ĐỔI ĐÚNG MỘT DÒNG DƯỚI ĐÂY ĐỂ DEMO NHANH ◄◄◄
+ *   null → dùng đúng tham số nghiệp vụ (10 phút = 600 giây)
+ *   60   → 1 phút
+ *   30   → 30 giây
+ *
+ * Vì sao tách khỏi CAU_HINH.THOI_GIAN_GIU_CHO_PHUT: giá trị trong CAU_HINH là
+ * THAM SỐ NGHIỆP VỤ (khi có backend sẽ nạp từ API), còn biến dưới đây là công
+ * tắc phục vụ trình diễn. Trộn hai thứ vào nhau sẽ khiến lúc bàn giao không
+ * biết con số nào mới là quy định thật.
+ */
+const GIU_CHO_DEMO_GIAY: number | null = null;
+
+/** Thời hạn giữ chỗ thực tế đang áp dụng (giây). */
+export const THOI_GIAN_GIU_CHO_GIAY = GIU_CHO_DEMO_GIAY ?? CAU_HINH.THOI_GIAN_GIU_CHO_PHUT * 60;
+
+export const THOI_GIAN_GIU_CHO_MS = THOI_GIAN_GIU_CHO_GIAY * 1000;
+
+/**
+ * Ngưỡng chuyển đồng hồ đếm ngược sang trạng thái cảnh báo.
+ * Co theo thời hạn thật để khi demo 30 giây, cảnh báo không bật ngay từ giây đầu.
+ */
+export const NGUONG_CANH_BAO_GIU_CHO_MS =
+  Math.min(60, Math.max(5, Math.floor(THOI_GIAN_GIU_CHO_GIAY / 3))) * 1000;
+
+/** Mã đơn đăng ký: DON-[năm]-[STT 5 chữ số]. VD DON-2026-00042 */
+export function sinhMaDon(nam: number, stt: number): string {
+  return `DON-${nam}-${String(stt).padStart(5, '0')}`;
+}
 
 /** BR-04: các phần mở rộng file minh chứng được chấp nhận. */
 export const PHAN_MO_RONG_MINH_CHUNG_HOP_LE = ['.jpg', '.jpeg', '.png', '.pdf'] as const;

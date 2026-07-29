@@ -31,6 +31,7 @@ Lệnh khác:
 npm run test              # chạy toàn bộ
 npm run test regression   # chỉ chạy hồi quy P0–P2
 npm run test p3-buoc1     # chỉ chạy bộ P3 bước 1
+npm run test p3-buoc2     # chỉ chạy bộ P3 bước 2
 ```
 
 Các bộ test nằm ở `tests/`, chạy trực tiếp trên tầng service với mock DB.
@@ -46,7 +47,35 @@ Vì chỉ gọi qua interface trong `services/contracts/`, các bộ test này *
 | `admin` | `123456` | Quản trị viên |
 
 Màn hình đăng nhập có sẵn nút chọn nhanh 3 vai trò. Mỗi vai trò thấy một sidebar khác nhau
-theo đúng **ma trận phân quyền** trong tài liệu `04_Actor_PhanQuyen_UseCase.md`.
+theo đúng **ma trận phân quyền** trong tài liệu `doc/04_Actor_PhanQuyen_UseCase.md`.
+
+### Hồ sơ sinh viên dành riêng cho demo
+
+Bốn sinh viên **đầu danh sách “Đang học”** được bộ sinh dữ liệu giữ lại, cố tình **không**
+phát đơn đăng ký như 206 sinh viên còn lại. Không có việc này thì tài khoản `sinhvien`
+đã mang sẵn một đơn `Đã cấp giường` và **BR-00 sẽ chặn ngay ở bước 1** — không demo được
+luồng đăng ký.
+
+| Mã sinh viên | Họ tên | Giới tính | Vai trò trong demo |
+|---|---|---|---|
+| `B22000000` | Đỗ Nguyễn Đức Mạnh | Nam | **Tài khoản `sinhvien`.** Hồ sơ trống hoàn toàn để chạy luồng đăng ký từ đầu |
+| `B22000002` | Võ Đức Long | Nam | Đang giữ chỗ giường `A1-101-G02` (phòng nam 4 người) |
+| `B23000004` | Dương Hữu Phong | Nam | Đang giữ chỗ giường `A1-102-G05` (phòng nam 8 người) |
+| `B24000003` | Nguyễn Mỹ Oanh | Nữ | Đang giữ chỗ giường `B1-101-G04` (phòng nữ 4 người) |
+
+Ba hồ sơ giữ chỗ là **dữ liệu sinh viên, không phải tài khoản đăng nhập** — mục đích duy
+nhất của chúng là để sơ đồ giường luôn có sẵn ô màu cam “Sinh viên khác đang giữ chỗ”,
+minh họa quy tắc chặn của BR-02 mà không phải dựng bằng tay.
+
+> Hạn giữ chỗ của ba hồ sơ này là **45 phút tính từ lúc sinh dữ liệu**, đủ dài cho một
+> buổi demo. Hết hạn thì hệ thống tự trả giường về quỹ — đó chính là hành vi đúng của
+> BR-02, không phải lỗi. Muốn dựng lại: menu avatar → *Khôi phục dữ liệu mẫu*.
+
+Tài khoản `sinhvien` là nam nên chỉ nhìn thấy hai giường bị giữ ở khu nam; giường phòng nữ
+quan sát được bằng tài khoản `nhanvien` hoặc `admin` qua màn hình *Sơ đồ giường*.
+
+Các mã trên được **bộ kiểm thử `p3-buoc2` khẳng định lại**, nên nếu ai đó sửa bộ sinh dữ
+liệu làm lệch danh sách này thì `npm run test` sẽ báo đỏ thay vì để tài liệu nói sai.
 
 ## 3. Kiến trúc — điểm quan trọng nhất
 
@@ -123,7 +152,7 @@ src/
 | **P0** | Nền tảng, layout, dark mode, auth 3 vai trò, service layer, DataTable | ✅ **Hoàn thành** |
 | **P1** | **Danh mục**: Khu, Dãy nhà, Loại phòng, Phòng, Giường, Sơ đồ giường, Học vụ (Năm học → Lớp), Nhân viên | ✅ **Hoàn thành** |
 | **P2** | **Đối tượng & tài sản**: Sinh viên (chi tiết, import/export, kỷ luật, nhóm ưu tiên), Loại thiết bị, Thiết bị, Phân bổ tài sản, Yêu cầu sửa chữa | ✅ **Hoàn thành** |
-| P3 | ⭐ Lõi nghiệp vụ: Đợt đăng ký, Đăng ký KTX, Xét duyệt, Giữ chỗ 10 phút, Xếp phòng, Hợp đồng, Nhận/Trả phòng | ⏳ |
+| P3 | ⭐ Lõi nghiệp vụ: Đợt đăng ký ✅, Đăng ký KTX + Giữ chỗ 10 phút ✅, Xét duyệt, Xếp phòng, Hợp đồng, Nhận/Trả phòng | 🔄 **Đang làm** (xong bước 1–2) |
 | P4 | Quản lý tài chính: Hóa đơn, Chi tiết hóa đơn, Thanh toán, Hoàn tiền | ⏳ |
 | P5 | Dashboard & báo cáo: Thống kê, Biểu đồ, Dashboard, Báo cáo | ⏳ |
 
@@ -195,6 +224,30 @@ Các màn hình chưa làm vẫn có route và hiển thị trang tạm ghi rõ 
 | Ràng buộc phân bổ | Chặn phân bổ thiết bị đã thanh lý, thiết bị đang ở phòng khác, hoặc vào phòng ngừng khai thác |
 | Ràng buộc thu hồi | Chặn thu hồi thiết bị đang có yêu cầu sửa chữa chưa xử lý xong |
 | Cấm xóa (BR-08) | Loại TB còn thiết bị · thiết bị đang lắp tại phòng · yêu cầu đã vào quy trình xử lý |
+
+### Màn hình P3 Bước 2 đã hoàn thành
+
+| Màn hình | Route | Vai trò | Ghi chú |
+|---|---|---|---|
+| Đăng ký lưu trú | `/dang-ky/tao-don` | SV | 4 bước: Đợt → Loại phòng → Phòng → Giường; giữ chỗ 10 phút có đếm ngược |
+| Hồ sơ đăng ký của tôi | `/dang-ky/don-cua-toi` | SV | Trạng thái hồ sơ, thời gian giữ chỗ còn lại, hủy đăng ký |
+
+**Đổi thời gian giữ chỗ khi demo:** sửa đúng một dòng trong `config/constants.ts`
+
+```ts
+const GIU_CHO_DEMO_GIAY: number | null = 30;   // null = 10 phút theo BR-02
+```
+
+### Nghiệp vụ đã cài đặt ở P3 Bước 2
+
+| Quy tắc | Cài đặt |
+|---|---|
+| **BR-00** — Điều kiện đăng ký | `dangKyService.kiemTraDieuKien()` trả về **từng** điều kiện kèm mã `V-00-x`, màn hình chỉ đúng chỗ sinh viên đang vướng thay vì báo chung chung |
+| **BR-01** — Chọn phòng hợp lệ | Ẩn hoàn toàn phòng sai giới tính / ngừng khai thác. Quỹ chỗ tính lại tại thời điểm ghi, không tin số trên màn hình |
+| **BR-02** — Giữ chỗ | Trống → Tạm giữ (hạn tuyệt đối 10 phút) → Tạm giữ–chờ duyệt khi xác nhận. Mỗi SV tối đa 1 giường |
+| **BR-02** — Hết hạn | Không có server chạy nền nên dùng *lazy expiry*: mọi thao tác đọc/ghi đều quét và thu hồi phiên quá hạn trước |
+| **BR-03** — Lệ phí | Đóng băng đơn giá tại thời điểm tạo đơn, dùng chung `tinhTongLePhi()` với seed |
+| **BR-05** — Vòng đời đơn | Xác nhận đi qua Nháp → Chờ thanh toán → Chờ duyệt, mỗi bước đều qua `laChuyenTrangThaiHopLe()`. P4 chỉ cần chèn cổng thanh toán vào giữa |
 
 ### Ghi chú kiến trúc P1
 

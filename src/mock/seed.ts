@@ -6,7 +6,7 @@
  * tránh tình trạng "máy em chạy khác máy thầy".
  */
 
-import { sinhMaGiuong, sinhMaPhong } from '@/config/constants';
+import { CAU_HINH, sinhMaGiuong, sinhMaPhong } from '@/config/constants';
 import { tinhDiemUuTien, tinhTongLePhi } from '@/config/constants';
 import type {
   DayNha, DonDangKy, DonViDaoTao, DotDangKy, GiaPhong, Giuong, HocKy, KhoaHoc,
@@ -258,7 +258,7 @@ export function sinhDuLieuMau(): DuLieuMau {
 
         for (let s = 1; s <= lp.sucChua; s++) {
           // Tỷ lệ lấp đầy 60-95% để dashboard và báo cáo có ý nghĩa
-          let trangThai: Giuong['trangThai'] = 'TRONG';
+          let trangThai: Giuong['trangThai'];
           if (tinhTrang === 'NGUNG_KHAI_THAC') trangThai = 'NGUNG_KHAI_THAC';
           else if (tinhTrang === 'DANG_SUA_CHUA') trangThai = chance(0.5) ? 'NGUNG_KHAI_THAC' : 'TRONG';
           else {
@@ -462,6 +462,26 @@ export function sinhDuLieuMau(): DuLieuMau {
     const DOT = dotDangKy[2];               // đợt đang nhận đơn
     const hocKyCuaDot = hocKy.find((h) => h.maSo === DOT.maHocKy)!;
     const svKhaDung = sinhVien.filter((s) => s.trangThaiHocVu === 'DANG_HOC');
+
+    /*
+     * BỐN SINH VIÊN ĐẦU DANH SÁCH ĐƯỢC DÀNH RIÊNG, KHÔNG NHẬN ĐƠN Ở MỤC (1)–(4):
+     *
+     *   [0]     tài khoản demo "sinhvien" (xem mục TÀI KHOẢN ĐĂNG NHẬP bên dưới —
+     *           svDemo lấy đúng phần tử này). Phải để hồ sơ trống thì người chấm
+     *           mới chạy được luồng đăng ký từ đầu; nếu tài khoản này đã có đơn
+     *           còn hiệu lực thì BR-00 chặn ngay ở bước 1.
+     *   [1..3]  chủ của các phiên giữ chỗ mẫu dựng ở mục (5).
+     *
+     * Không đụng tới tổng số đơn hay số giường của các mục dưới, chỉ đổi chủ sở hữu.
+     *
+     * Danh sách bốn hồ sơ này được ghi rõ trong README (mục "Hồ sơ sinh viên dành riêng
+     * cho demo") và được bộ kiểm thử p3-buoc2 khẳng định lại — sửa ở đây thì phải cập
+     * nhật cả hai nơi, nếu không `npm run test` sẽ báo đỏ.
+     */
+    const SO_SV_DANH_RIENG = 4;
+    const svGiuChoMau = svKhaDung.slice(1, SO_SV_DANH_RIENG);
+    const svTaoDon = svKhaDung.slice(SO_SV_DANH_RIENG);
+
     let iSv = 0;
     let stt = 0;
 
@@ -485,7 +505,7 @@ export function sinhDuLieuMau(): DuLieuMau {
 
       const maPhong = maGiuong ? maGiuong.slice(0, maGiuong.lastIndexOf('-G')) : undefined;
       const donGia = maPhong ? layGiaThang(maPhong) : 350_000;
-      const theChan = 300_000;
+      const theChan = CAU_HINH.TIEN_THE_CHAN_TAI_SAN;
       const mienGiam = nhom
         ? (nhom.tyLeMienGiam > 0
             ? Math.round(donGia * hocKyCuaDot.soThang * nhom.tyLeMienGiam)
@@ -533,13 +553,13 @@ export function sinhDuLieuMau(): DuLieuMau {
 
     // 1) Giường DA_CAP → đơn đã duyệt và đã cấp giường
     for (const g of giuong.filter((x) => x.trangThai === 'DA_CAP')) {
-      const sv = svKhaDung[iSv++ % svKhaDung.length];
+      const sv = svTaoDon[iSv++ % svTaoDon.length];
       donDangKy.push(taoDon(sv, g.maGiuong, 'DA_CAP_GIUONG', int(14, 40)));
     }
 
     // 2) Giường TAM_GIU_CHO_DUYET → đơn chờ duyệt hoặc yêu cầu bổ sung (đều GIỮ giường)
     for (const g of giuong.filter((x) => x.trangThai === 'TAM_GIU_CHO_DUYET')) {
-      const sv = svKhaDung[iSv++ % svKhaDung.length];
+      const sv = svTaoDon[iSv++ % svTaoDon.length];
       const trangThai = chance(0.78) ? 'CHO_DUYET' : 'YEU_CAU_BO_SUNG';
       const don = taoDon(sv, g.maGiuong, trangThai, int(1, 11));
       donDangKy.push(don);
@@ -548,16 +568,53 @@ export function sinhDuLieuMau(): DuLieuMau {
 
     // 3) Đơn không giữ giường: bị từ chối / đã hủy (giường đã trả về quỹ)
     for (let i = 0; i < 24; i++) {
-      const sv = svKhaDung[iSv++ % svKhaDung.length];
+      const sv = svTaoDon[iSv++ % svTaoDon.length];
       donDangKy.push(taoDon(sv, undefined, chance(0.55) ? 'BI_TU_CHOI' : 'DA_HUY', int(5, 30)));
     }
 
     // 4) Vài đơn nháp — sinh viên mở form nhưng chưa nộp
     for (let i = 0; i < 5; i++) {
-      const sv = svKhaDung[iSv++ % svKhaDung.length];
+      const sv = svTaoDon[iSv++ % svTaoDon.length];
       const don = taoDon(sv, undefined, 'NHAP', 0);
       don.thoiGianNop = undefined;
       donDangKy.push(don);
+    }
+
+    /* ── 5) P3 BƯỚC 2: phiên GIỮ CHỖ đang chạy của sinh viên khác ──
+     *
+     * Mục đích: màn hình chọn giường luôn có sẵn dữ liệu minh họa quy tắc
+     * "không được chọn giường người khác đang giữ" (BR-02) ngay khi mở app,
+     * không phải chờ dựng bằng tay.
+     *
+     * Hạn giữ tính từ THỜI ĐIỂM THẬT lúc sinh dữ liệu chứ không dùng hằng NOW,
+     * vì giữ chỗ là ràng buộc thời gian thực — mốc quá khứ sẽ bị bộ quét dọn
+     * ngay lần đọc đầu tiên. Để 45 phút cho phiên sống trọn buổi demo; hết hạn
+     * thì hệ thống tự trả giường về quỹ, đúng như BR-02 mô tả.
+     *
+     * CHỈ chuyển giường TRỐNG sang TẠM GIỮ nên không đụng tới số giường
+     * "Đã cấp" / "Tạm giữ – chờ duyệt" mà các bộ kiểm thử trước đang neo vào.
+     */
+    const HAN_GIU_CHO_MAU_PHUT = 45;
+    const phongDaDung = new Set<string>();
+
+    for (const sv of svGiuChoMau) {
+      // BR-01: chỉ giữ được giường trong phòng phục vụ đúng giới tính của mình
+      const g = giuong.find((x) => {
+        if (x.trangThai !== 'TRONG' || phongDaDung.has(x.maPhong)) return false;
+        const p = phong.find((y) => y.maSo === x.maPhong);
+        return p?.tinhTrang === 'DANG_KHAI_THAC' && p.gioiTinhPhucVu === sv.gioiTinh;
+      });
+      if (!g) continue;
+
+      const don = taoDon(sv, g.maGiuong, 'NHAP', 0);
+      don.thoiGianNop = undefined;
+      donDangKy.push(don);
+
+      g.trangThai = 'TAM_GIU';
+      g.maDonGiuCho = don.maDon;
+      g.hanGiuCho = iso(new Date(Date.now() + HAN_GIU_CHO_MAU_PHUT * 60_000));
+      // Rải sang phòng khác nhau để sơ đồ nào cũng còn giường trống mà chọn
+      phongDaDung.add(g.maPhong);
     }
   }
 

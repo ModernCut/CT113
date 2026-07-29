@@ -105,6 +105,35 @@ export const TRANG_THAI_PHONG_META: Record<TrangThaiPhong, EnumMeta> = {
   NGUNG_KHAI_THAC: { label: 'Ngừng khai thác', variant: 'muted' },
 };
 
+/**
+ * MỨC ĐỘ LẤP ĐẦY CỦA PHÒNG — trường TÍNH TOÁN, không lưu trong DB.
+ *
+ * Suy ra từ SoChoKhaDung (BR-01) để sinh viên nhìn màu là biết còn cơ hội hay
+ * không, thay vì phải tự so hai con số. Ngưỡng đặt ở đây để màn hình chọn phòng
+ * và mọi báo cáo về sau dùng chung một định nghĩa "sắp đầy".
+ */
+export const MucDoLapDay = {
+  CON_NHIEU: 'CON_NHIEU',
+  SAP_DAY: 'SAP_DAY',
+  DAY: 'DAY',
+} as const;
+export type MucDoLapDay = (typeof MucDoLapDay)[keyof typeof MucDoLapDay];
+
+export const MUC_DO_LAP_DAY_META: Record<MucDoLapDay, EnumMeta> = {
+  CON_NHIEU: { label: 'Còn chỗ', variant: 'success' },
+  SAP_DAY: { label: 'Sắp đầy', variant: 'warning' },
+  DAY: { label: 'Đã đầy', variant: 'destructive' },
+};
+
+/** Tỷ lệ chỗ trống còn lại từ mức này trở xuống thì coi là "Sắp đầy". */
+export const NGUONG_SAP_DAY = 0.25;
+
+export function tinhMucDoLapDay(soChoKhaDung: number, soGiuongThietKe: number): MucDoLapDay {
+  if (soChoKhaDung <= 0) return 'DAY';
+  if (soGiuongThietKe > 0 && soChoKhaDung / soGiuongThietKe <= NGUONG_SAP_DAY) return 'SAP_DAY';
+  return 'CON_NHIEU';
+}
+
 /* ─────────────────────────── A4. Trạng thái xếp phòng ─────────────────────────── */
 
 export const TrangThaiXepPhong = {

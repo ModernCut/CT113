@@ -1,0 +1,194 @@
+import { useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bed, ClipboardList, DoorOpen, Plus, XCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { TRANG_THAI_DON_META } from '@/config/enums';
+import { useAuth } from '@/features/auth/auth.store';
+import { dinhDangNgayGio, dinhDangTien } from '@/lib/format';
+import { dangKyService } from '@/services';
+import type { DonCuaToi } from '@/services';
+import { LoiNghiepVu } from '@/types';
+import { DongHoGiuCho } from './components/dong-ho-giu-cho';
+
+/** Một dòng thông tin trong thẻ hồ sơ. */
+function O({ nhan, giaTri }: { nhan: string; giaTri: string }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{nhan}</p>
+      <p className="font-medium tabular-nums">{giaTri}</p>
+    </div>
+  );
+}
+
+export function DonCuaToiPage() {
+  const nguoiDung = useAuth((s) => s.nguoiDung);
+  const maSv = nguoiDung?.maSinhVien ?? '';
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const [dangHuy, setDangHuy] = useState<DonCuaToi | null>(null);
+
+  const { data: ds = [], isLoading } = useQuery({
+    queryKey: ['dangKy', 'donCuaToi', maSv],
+    queryFn: () => dangKyService.donCuaToi(maSv),
+    enabled: Boolean(maSv),
+    staleTime: 0,
+  });
+
+  const lamMoi = () => {
+    queryClient.invalidateQueries({ queryKey: ['dangKy'] });
+    queryClient.invalidateQueries({ queryKey: ['phong'] });
+    queryClient.invalidateQueries({ queryKey: ['giuong'] });
+  };
+
+  const huyMutation = useMutation({
+    mutationFn: (maDon: string) => dangKyService.huy(maDon),
+    onSuccess: () => {
+      lamMoi();
+      toast.success('Đã hủy đăng ký', { description: 'Giường đã được trả về quỹ chung.' });
+    },
+    onError: (e) =>
+      toast.error(e instanceof LoiNghiepVu ? e.message : 'Không hủy được hồ sơ', { duration: 8000 }),
+  });
+
+  /** BR-02: hết giờ giữ chỗ thì hồ sơ tạm biến mất — tải lại danh sách cho khớp. */
+  const hetGioDaBaoRef = useRef<string | null>(null);
+
+  const xuLyHetGio = (hanChotDaHet: string) => {
+    if (hetGioDaBaoRef.current === hanChotDaHet) return;
+    hetGioDaBaoRef.current = hanChotDaHet;
+
+    lamMoi();
+    toast.error('Thời gian giữ chỗ đã hết.', {
+      description: 'Hồ sơ tạm đã bị hủy và giường được trả về quỹ chung.',
+      duration: 9000,
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        tieuDe="Hồ sơ đăng ký của tôi"
+        moTa="Theo dõi trạng thái hồ sơ và thời gian giữ chỗ còn lại"
+        hanhDong={
+          <Button onClick={() => navigate('/dang-ky/tao-don')}>
+            <Plus /> Đăng ký lưu trú
+          </Button>
+        }
+      />
+
+      {isLoading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-44 rounded-xl" />)}
+        </div>
+      ) : ds.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={ClipboardList}
+            tieuDe="Bạn chưa có hồ sơ đăng ký nào"
+            moTa="Khi có đợt đăng ký đang mở, hãy chọn phòng và giường để tạo hồ sơ."
+            hanhDong={
+              <Button onClick={() => navigate('/dang-ky/tao-don')}>
+                <Plus /> Đăng ký lưu trú
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {ds.map((d) => (
+            <Card key={d.maDon} className={d.hanGiuCho ? 'border-warning/50' : undefined}>
+              <CardContent className="space-y-4 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium tabular-nums">{d.maDon}</span>
+                      <StatusBadge giaTri={d.trangThai} meta={TRANG_THAI_DON_META} />
+                      {d.hanGiuCho && <DongHoGiuCho hanGiuCho={d.hanGiuCho} gonGang />}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{d.tenDot}</p>
+                  </div>
+
+                  {d.huyDuoc && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDangHuy(d)}
+                      dangTai={huyMutation.isPending && dangHuy?.maDon === d.maDon}
+                    >
+                      <XCircle /> Hủy đăng ký
+                    </Button>
+                  )}
+                </div>
+
+                {/* Đồng hồ đầy đủ chỉ hiện ở hồ sơ đang trong phiên giữ chỗ */}
+                {d.hanGiuCho && <DongHoGiuCho hanGiuCho={d.hanGiuCho} onHetGio={xuLyHetGio} />}
+
+                <div className="grid gap-4 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <O
+                    nhan="Ngày đăng ký"
+                    giaTri={dinhDangNgayGio(d.thoiGianNop ?? d.ngayTao)}
+                  />
+                  <O nhan="Phòng" giaTri={d.maPhong ? `${d.maPhong} · ${d.tenLoaiPhong ?? ''}` : '—'} />
+                  <O nhan="Giường" giaTri={d.maGiuong ?? '—'} />
+                  <O nhan="Tổng lệ phí" giaTri={dinhDangTien(d.tongLePhi)} />
+                </div>
+
+                <div className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <DoorOpen className="h-3.5 w-3.5" />
+                    Đơn giá {dinhDangTien(d.donGiaPhongThangSnapshot)}/tháng × {d.soThangCuaHocKy} tháng
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Bed className="h-3.5 w-3.5" />
+                    Điểm ưu tiên {d.diemUuTien}{d.laDiemTamTinh && ' (tạm tính)'}
+                  </span>
+                  {d.mienGiam > 0 && <span>Miễn giảm {dinhDangTien(d.mienGiam)}</span>}
+                  {d.lyDoTuChoi && (
+                    <span className="w-full text-destructive">Lý do từ chối: {d.lyDoTuChoi}</span>
+                  )}
+                  {d.noiDungCanBoSung && (
+                    <span className="w-full text-warning">Cần bổ sung: {d.noiDungCanBoSung}</span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <ConfirmDialog
+        moKhi={Boolean(dangHuy)}
+        onDoiTrangThai={(m) => !m && setDangHuy(null)}
+        tieuDe="Hủy đăng ký?"
+        nguyHiem
+        nhanXacNhan="Hủy đăng ký"
+        nhanHuy="Giữ lại"
+        moTa={
+          <span>
+            Hồ sơ <strong>{dangHuy?.maDon}</strong> sẽ bị hủy
+            {dangHuy?.maGiuong && <> và giường <strong>{dangHuy.maGiuong}</strong> được trả về quỹ chung</>}.
+            <br />
+            <span className="text-xs">
+              {dangHuy?.trangThai === 'NHAP'
+                ? 'Hồ sơ tạm chưa nộp sẽ bị xóa hoàn toàn.'
+                : 'Hồ sơ được giữ lại ở trạng thái “Đã hủy” để truy vết. Bạn có thể đăng ký lại nếu đợt vẫn đang mở.'}
+            </span>
+          </span>
+        }
+        onXacNhan={async () => {
+          if (dangHuy) await huyMutation.mutateAsync(dangHuy.maDon);
+          setDangHuy(null);
+        }}
+      />
+    </div>
+  );
+}

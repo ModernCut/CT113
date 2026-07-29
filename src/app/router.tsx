@@ -13,6 +13,8 @@ import { TaoYeuCauSuaChuaPage } from '@/features/sua-chua/tao-yeu-cau.page';
 import { YeuCauCuaToiPage } from '@/features/sua-chua/yeu-cau-cua-toi.page';
 import { QuanLySuaChuaPage } from '@/features/sua-chua/quan-ly-sua-chua.page';
 import { DotDangKyPage } from '@/features/dang-ky/dot-dang-ky.page';
+import { TaoDonDangKyPage } from '@/features/dang-ky/tao-don.page';
+import { DonCuaToiPage } from '@/features/dang-ky/don-cua-toi.page';
 import { DonViDaoTaoPage } from '@/features/danh-muc/don-vi-dao-tao.page';
 import { HocKyPage } from '@/features/danh-muc/hoc-ky.page';
 import { KhoaHocPage } from '@/features/danh-muc/khoa-hoc.page';
@@ -54,8 +56,8 @@ export const router = createBrowserRouter([
           {
             element: <RequireRole vaiTro={[...CHI_SV]} />,
             children: [
-              { path: '/dang-ky/tao-don', element: tam('Đăng ký lưu trú', 'phase P3 — lõi nghiệp vụ') },
-              { path: '/dang-ky/don-cua-toi', element: tam('Đơn của tôi', 'phase P3') },
+              { path: '/dang-ky/tao-don', element: <TaoDonDangKyPage /> },
+              { path: '/dang-ky/don-cua-toi', element: <DonCuaToiPage /> },
               { path: '/hop-dong/cua-toi', element: tam('Hợp đồng của tôi', 'phase P3') },
               { path: '/tai-chinh/hoa-don-cua-toi', element: tam('Hóa đơn của tôi', 'phase P4') },
               { path: '/sua-chua/tao-yeu-cau', element: <TaoYeuCauSuaChuaPage /> },
