@@ -1,0 +1,211 @@
+# Hệ thống Quản lý Ký túc xá — Frontend
+
+Đồ án môn **Nhập môn Công nghệ phần mềm**.
+Phiên bản **frontend-only**: không backend, không database — toàn bộ dữ liệu là mô phỏng (mock),
+nhưng mọi chức năng đều hoạt động thật (thêm / sửa / xóa / tìm kiếm / lọc / sắp xếp / phân trang).
+
+---
+
+## 1. Chạy dự án
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+> ⚠️ Nếu thư mục `node_modules` đã tồn tại sẵn, hãy **xóa đi và cài lại**.
+> Một số gói (esbuild, rollup) chứa binary phụ thuộc hệ điều hành nên không dùng chung giữa Linux và Windows.
+
+Lệnh khác:
+
+| Lệnh | Tác dụng |
+|---|---|
+| `npm run build` | Build production (chạy `tsc` kiểm tra kiểu trước) |
+| `npm run typecheck` | Chỉ kiểm tra kiểu TypeScript |
+| `npm run test` | **Chạy kiểm thử tầng nghiệp vụ** (không cần trình duyệt) |
+| `npm run preview` | Xem thử bản build |
+
+### Kiểm thử
+
+```bash
+npm run test              # chạy toàn bộ
+npm run test regression   # chỉ chạy hồi quy P0–P2
+npm run test p3-buoc1     # chỉ chạy bộ P3 bước 1
+```
+
+Các bộ test nằm ở `tests/`, chạy trực tiếp trên tầng service với mock DB.
+Vì chỉ gọi qua interface trong `services/contracts/`, các bộ test này **dùng lại
+được nguyên vẹn khi thay mock bằng API thật**.
+
+## 2. Tài khoản đăng nhập (mô phỏng)
+
+| Tên đăng nhập | Mật khẩu | Vai trò |
+|---|---|---|
+| `sinhvien` | `123456` | Sinh viên |
+| `nhanvien` | `123456` | Nhân viên Quản lý KTX |
+| `admin` | `123456` | Quản trị viên |
+
+Màn hình đăng nhập có sẵn nút chọn nhanh 3 vai trò. Mỗi vai trò thấy một sidebar khác nhau
+theo đúng **ma trận phân quyền** trong tài liệu `04_Actor_PhanQuyen_UseCase.md`.
+
+## 3. Kiến trúc — điểm quan trọng nhất
+
+Yêu cầu: *"sau này kết nối Backend thật mà không phải viết lại Frontend"*.
+Điều đó được bảo đảm bằng **lớp trừu tượng dịch vụ**:
+
+```
+UI (features/)
+   ↓  chỉ biết interface, không biết mock hay HTTP
+services/contracts/     ← ICrudService<T>: danhSach, chiTiet, tatCa, taoMoi, capNhat, xoa
+   ↓
+services/index.ts       ← FACTORY: đọc VITE_DATA_SOURCE để chọn cài đặt
+   ↓
+services/mock/  ⟷  services/http/
+```
+
+**Đổi sang backend thật:**
+
+1. Viết `services/http/crud-http.service.ts` cài đặt `ICrudService<T>` bằng `fetch`/`axios`.
+2. Export các service với **cùng tên biến** như `services/mock/index.ts`.
+3. Đổi `VITE_DATA_SOURCE=http` trong `.env`.
+
+Không phải sửa một dòng nào trong `src/features/`.
+
+## 4. Cấu trúc thư mục
+
+```
+src/
+├── app/            Providers, router, route guard theo vai trò
+├── config/
+│   ├── enums.ts        ⭐ Nguồn sự thật duy nhất cho mọi enum + nhãn + màu badge
+│   ├── constants.ts    Tham số nghiệp vụ (thời gian giữ chỗ, phí hành chính, regex...)
+│   └── navigation.ts   Cây sidebar + quyền truy cập từng mục
+├── types/          Interface ánh xạ 1-1 với CDM v2
+├── services/       ⭐ Lớp trừu tượng (contracts / mock / http)
+├── mock/           Mock DB (in-memory + localStorage) và bộ sinh dữ liệu mẫu
+├── components/
+│   ├── ui/             shadcn/ui primitives
+│   └── shared/         DataTable, StatusBadge, ConfirmDialog, EmptyState, StatCard...
+├── layouts/        DashboardLayout: Sidebar + Topbar + Breadcrumb
+├── features/       Tổ chức theo module nghiệp vụ (không theo loại file)
+├── hooks/          useTableState, useDebounce
+└── lib/            Tiện ích và hàm định dạng (tiền VNĐ, ngày, đếm ngược)
+```
+
+## 5. Quy ước đặt tên
+
+| Đối tượng | Quy ước | Ví dụ |
+|---|---|---|
+| Interface / Type | PascalCase tiếng Việt không dấu | `SinhVien`, `DonDangKy` |
+| Thuộc tính | camelCase, bỏ tiền tố CDM | `SV_HOTEN` → `hoTen` |
+| Component | PascalCase tiếng Anh | `DataTable`, `StatusBadge` |
+| Route | kebab-case không dấu | `/dang-ky/duyet-don` |
+| Enum | PascalCase + giá trị SCREAMING_SNAKE | `TrangThaiDon.CHO_DUYET` |
+
+## 6. Truy vết Business Rules trong mã nguồn
+
+| BR | Vị trí cài đặt |
+|---|---|
+| BR-01 | `types/entities.ts` → `ThongKeQuyCho`; `config/enums.ts` → `TRANG_THAI_GIUONG_CHIEM_CHO` |
+| BR-02 | `config/constants.ts` → `THOI_GIAN_GIU_CHO_PHUT`; `lib/format.ts` → `dinhDangDemNguoc` |
+| BR-03 | `lib/format.ts` → `lamTronLen`; `CAU_HINH.LAM_TRON_LE_PHI` |
+| BR-04 | `CAU_HINH.SO_FILE_MINH_CHUNG_TOI_DA`, `KICH_THUOC_FILE_TOI_DA_BYTE` |
+| BR-05 | `config/enums.ts` → `CHUYEN_TRANG_THAI_DON_HOP_LE`, `laChuyenTrangThaiHopLe()` |
+| BR-06 | `config/enums.ts` → `VAI_TRO_KE_THUA`; `app/guards.tsx` → `RequireRole` |
+| BR-07 | `CAU_HINH.PHI_HANH_CHINH`; `LY_DO_HOAN_TIEN_TRU_PHI` |
+| BR-08 | `config/constants.ts` → `sinhMaPhong()`, `sinhMaGiuong()`; `services/mock/index.ts` → `kiemTraTruocKhiXoa` |
+| BR-09 | `types/entities.ts` → `NhatKyKiemToan` (chỉ đọc, không có API sửa/xóa) |
+
+## 7. Tiến độ
+
+| Phase | Nội dung | Trạng thái |
+|---|---|---|
+| **P0** | Nền tảng, layout, dark mode, auth 3 vai trò, service layer, DataTable | ✅ **Hoàn thành** |
+| **P1** | **Danh mục**: Khu, Dãy nhà, Loại phòng, Phòng, Giường, Sơ đồ giường, Học vụ (Năm học → Lớp), Nhân viên | ✅ **Hoàn thành** |
+| **P2** | **Đối tượng & tài sản**: Sinh viên (chi tiết, import/export, kỷ luật, nhóm ưu tiên), Loại thiết bị, Thiết bị, Phân bổ tài sản, Yêu cầu sửa chữa | ✅ **Hoàn thành** |
+| P3 | ⭐ Lõi nghiệp vụ: Đợt đăng ký, Đăng ký KTX, Xét duyệt, Giữ chỗ 10 phút, Xếp phòng, Hợp đồng, Nhận/Trả phòng | ⏳ |
+| P4 | Quản lý tài chính: Hóa đơn, Chi tiết hóa đơn, Thanh toán, Hoàn tiền | ⏳ |
+| P5 | Dashboard & báo cáo: Thống kê, Biểu đồ, Dashboard, Báo cáo | ⏳ |
+
+Các màn hình chưa làm vẫn có route và hiển thị trang tạm ghi rõ thuộc phase nào —
+để thấy được toàn cảnh hệ thống ngay từ bây giờ.
+
+### Màn hình P1 đã hoàn thành (13 màn hình)
+
+**Danh mục lưu trú**
+
+| Màn hình | Route | Ghi chú |
+|---|---|---|
+| Khu ký túc xá | `/luu-tru/khu` | Đếm số dãy, số phòng trực thuộc |
+| Dãy nhà | `/luu-tru/day-nha` | Phân công nhân viên phụ trách; số tầng giới hạn tầng của phòng |
+| Loại phòng | `/luu-tru/loai-phong` | Phân loại nam/nữ + sức chứa mặc định |
+| Phòng | `/luu-tru/phong` | Mã tự sinh BR-08, thanh quỹ chỗ BR-01, lọc theo khu/dãy/giới tính/tình trạng |
+| Chi tiết phòng | `/luu-tru/phong/:maPhong` | Sơ đồ giường của phòng, ngừng khai thác / khôi phục từng giường |
+| Sơ đồ giường | `/luu-tru/so-do` | Bản đồ trực quan theo tầng, mỗi ô là một giường |
+
+**Danh mục học vụ**
+
+| Màn hình | Route |
+|---|---|
+| Năm học | `/hoc-vu/nam-hoc` |
+| Học kỳ | `/hoc-vu/hoc-ky` |
+| Đơn vị đào tạo | `/hoc-vu/don-vi-dao-tao` |
+| Ngành | `/hoc-vu/nganh` |
+| Khóa học | `/hoc-vu/khoa-hoc` |
+| Lớp | `/hoc-vu/lop` |
+
+**Nhân sự:** Nhân viên quản lý — `/nhan-su/nhan-vien`
+
+### Nghiệp vụ đã cài đặt ở P1
+
+| Quy tắc | Cài đặt |
+|---|---|
+| **BR-08** — Sinh mã | `MaPhong = [MaDayNha]-[Tang][SoPhong]`, `MaGiuong = [MaPhong]-G[STT]`. Mã sinh tự động, khóa không cho sửa |
+| **BR-08** — Cấm xóa vật lý | Mọi danh mục kiểm tra dữ liệu liên quan trước khi xóa, ném lỗi `V-08-1` kèm số bản ghi cụ thể |
+| **BR-08** — Đổi sức chứa | Tăng → tự tạo giường mới. Giảm → chỉ gỡ giường **Trống**, ưu tiên STT lớn nhất. Chặn nếu vượt quá số giường có thể gỡ (`V-08-3`) |
+| **BR-08** — Ngừng khai thác | Chỉ giường **Trống** mới được ngừng khai thác (`V-08-2`) |
+| **BR-01** — Quỹ chỗ | `tinhQuyCho()` luôn đọc trực tiếp từ nguồn, **không cache** — đúng yêu cầu "tính lại tại thời điểm ghi dữ liệu" |
+| **BR-01** — Giới tính phục vụ | Mỗi phòng có `gioiTinhPhucVu`, sẵn sàng cho bộ lọc phòng ở P3 |
+| **BR-03** — Số tháng học kỳ | `HocKy.soThang` là trường bắt buộc, phục vụ công thức tính lệ phí |
+
+### Màn hình P2 đã hoàn thành (10 màn hình)
+
+| Màn hình | Route | Vai trò | Ghi chú |
+|---|---|---|---|
+| Chi tiết sinh viên | `/sinh-vien/:maSo` | NV, QTV | 4 tab; có bảng kiểm tra điều kiện đăng ký theo BR-00 |
+| Nhập sinh viên từ CSV | (dialog) | NV, QTV | Kiểm tra từng dòng và hiển thị lỗi **trước khi** ghi |
+| Xuất sinh viên ra CSV | (nút) | NV, QTV | Xuất theo bộ lọc đang áp dụng, có BOM cho Excel |
+| Kỷ luật | `/sinh-vien/ky-luat` | NV, QTV | Tự tính còn/hết hiệu lực (BR-00) |
+| Nhóm ưu tiên | `/sinh-vien/nhom-uu-tien` | QTV | Điểm ưu tiên + miễn giảm (BR-03, BR-04) |
+| Loại thiết bị | `/tai-san/loai-thiet-bi` | NV, QTV | Tổng giá trị theo loại |
+| Thiết bị | `/tai-san/thiet-bi` | NV, QTV | Lọc theo kho / phòng / loại / tình trạng |
+| **Phân bổ tài sản** | `/tai-san/phan-bo` | NV, QTV | Hai cột Kho ↔ Phòng, thao tác hàng loạt |
+| Gửi yêu cầu sửa chữa | `/sua-chua/tao-yeu-cau` | SV | Thiết bị lọc theo phòng đã chọn |
+| Yêu cầu của tôi | `/sua-chua/cua-toi` | SV | Theo dõi tiến độ |
+| Quản lý sửa chữa | `/sua-chua` | NV, QTV | Máy trạng thái + phân công + chi phí |
+
+### Nghiệp vụ đã cài đặt ở P2
+
+| Quy tắc | Cài đặt |
+|---|---|
+| Thiết bị trong kho | `ThietBi.maPhong` cho phép rỗng = chưa phân bổ. Nền tảng cho màn hình Phân bổ tài sản |
+| Máy trạng thái sửa chữa | `CHUYEN_TRANG_THAI_YCSC_HOP_LE` — một chiều, chặn nhảy cóc, cùng tinh thần BR-05 |
+| Đồng bộ tình trạng thiết bị | Báo hỏng → `DANG_HONG`; bắt đầu xử lý → `DANG_SUA`; hoàn thành → `TOT` |
+| Ràng buộc hoàn thành | Bắt buộc nhập chi phí; từ chối bắt buộc lý do ≥ 10 ký tự; tiếp nhận bắt buộc phân công |
+| Ràng buộc phân bổ | Chặn phân bổ thiết bị đã thanh lý, thiết bị đang ở phòng khác, hoặc vào phòng ngừng khai thác |
+| Ràng buộc thu hồi | Chặn thu hồi thiết bị đang có yêu cầu sửa chữa chưa xử lý xong |
+| Cấm xóa (BR-08) | Loại TB còn thiết bị · thiết bị đang lắp tại phòng · yêu cầu đã vào quy trình xử lý |
+
+### Ghi chú kiến trúc P1
+
+`CrudPage` (`src/components/shared/crud/`) là component dùng chung gói trọn vòng đời một màn hình
+danh mục. Nhờ nó, mỗi danh mục đơn giản chỉ còn **khoảng 60 dòng cấu hình** thay vì ~300 dòng JSX
+lặp lại. Riêng Phòng / Giường dùng trang viết tay vì có nghiệp vụ BR-01, BR-08 đặc thù.
+
+## 8. Mẹo khi demo
+
+- **Khôi phục dữ liệu mẫu:** menu avatar góc trên phải → *Khôi phục dữ liệu mẫu*.
+  Dữ liệu lưu ở `localStorage`, mọi thay đổi được giữ lại giữa các lần tải trang.
+- **Dữ liệu mẫu có hạt giống cố định** — máy nào chạy cũng ra cùng một bộ dữ liệu.
+- Thử **đăng nhập vai trò Sinh viên** rồi gõ thẳng URL `/sinh-vien` để thấy trang 403 —
+  minh chứng phân quyền hoạt động ở cả hai lớp (ẩn menu + chặn route).
