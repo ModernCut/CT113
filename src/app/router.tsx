@@ -15,6 +15,8 @@ import { QuanLySuaChuaPage } from '@/features/sua-chua/quan-ly-sua-chua.page';
 import { DotDangKyPage } from '@/features/dang-ky/dot-dang-ky.page';
 import { TaoDonDangKyPage } from '@/features/dang-ky/tao-don.page';
 import { DonCuaToiPage } from '@/features/dang-ky/don-cua-toi.page';
+import { DuyetDonPage } from '@/features/xet-duyet/duyet-don.page';
+import { QuanLyLuuTruPage } from '@/features/luu-tru/quan-ly-luu-tru.page';
 import { DonViDaoTaoPage } from '@/features/danh-muc/don-vi-dao-tao.page';
 import { HocKyPage } from '@/features/danh-muc/hoc-ky.page';
 import { KhoaHocPage } from '@/features/danh-muc/khoa-hoc.page';
@@ -72,8 +74,8 @@ export const router = createBrowserRouter([
               { path: '/sinh-vien', element: <SinhVienListPage /> },
               { path: '/sinh-vien/ky-luat', element: <KyLuatPage /> },
               { path: '/sinh-vien/:maSo', element: <SinhVienDetailPage /> },
-              { path: '/dang-ky/duyet-don', element: tam('Duyệt đơn đăng ký', 'phase P3 — lõi nghiệp vụ') },
-              { path: '/xep-phong', element: tam('Xếp phòng', 'phase P3') },
+              { path: '/dang-ky/duyet-don', element: <DuyetDonPage /> },
+              { path: '/xep-phong', element: <QuanLyLuuTruPage /> },
               { path: '/hop-dong', element: tam('Quản lý hợp đồng', 'phase P3') },
               /* ── P1: Danh mục lưu trú ── */
               { path: '/luu-tru/khu', element: <KhuKtxPage /> },

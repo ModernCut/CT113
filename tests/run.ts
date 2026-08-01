@@ -11,11 +11,15 @@
 import { chay as hoiQuy } from './regression.test';
 import { chay as p3b1 } from './p3-buoc1.test';
 import { chay as p3b2 } from './p3-buoc2.test';
+import { chay as p3b3 } from './p3-buoc3.test';
+import { chay as p3b4 } from './p3-buoc4.test';
 
 const BO_TEST: Record<string, () => Promise<{ pass: number; fail: number }>> = {
   regression: hoiQuy,
   'p3-buoc1': p3b1,
   'p3-buoc2': p3b2,
+  'p3-buoc3': p3b3,
+  'p3-buoc4': p3b4,
 };
 
 const main = async () => {

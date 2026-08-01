@@ -166,3 +166,39 @@ export const giaPhongService = new CrudMockService<GiaPhong>({
 export const dangKyService = new DangKyMockService();
 
 export { giuChoService } from './giu-cho.service';
+
+
+/* ── P3 Bước 3: Xét duyệt hồ sơ và xếp phòng ── */
+
+export { xetDuyetService } from './xet-duyet.service';
+export { nhatKyService, LoaiDoiTuongKiemToan } from './nhat-ky.service';
+export type { HoSoChiTiet, HoSoXetDuyet, KetQuaHangLoat, ThamSoXuLy } from './xet-duyet.service';
+export type { ThamSoGhiNhatKy } from './nhat-ky.service';
+
+/**
+ * Bộ kiểm tra điều kiện xét duyệt — xuất riêng để màn hình dùng ĐÚNG bộ luật mà
+ * service dùng khi ghi, thay vì tự đoán lại xem nút nào nên khóa.
+ */
+export {
+  kiemTraDuyet, kiemTraThamQuyen, kiemTraTuChoi, kiemTraYeuCauBoSung,
+} from './xet-duyet.validator';
+
+
+/* ── P3 Bước 4: Quản lý lưu trú (nhận phòng, trả phòng, chuyển phòng) ── */
+
+export { luuTruService } from './luu-tru.service';
+export { nhanTraPhongService } from './nhan-tra-phong.service';
+export { chuyenPhongService } from './chuyen-phong.service';
+
+export type {
+  GiuongChuyenDuoc, LuuTruChiTiet, LuuTruCoThongTin,
+} from './luu-tru.service';
+export type {
+  KetQuaHangLoatLuuTru, ThamSoCheckIn, ThamSoCheckOut,
+} from './nhan-tra-phong.service';
+export type { KetQuaChuyenPhong, ThamSoChuyenPhong } from './chuyen-phong.service';
+
+export {
+  kiemTraCheckIn, kiemTraCheckOut, kiemTraChuyenPhong, kiemTraGiuongNhanDuoc,
+  kiemTraHuyChoChuaNhan,
+} from './luu-tru.validator';

@@ -251,10 +251,27 @@ export interface XepPhong extends DauVetThoiGian {
   maHocKy: string;
   maDon: string;
   maHopDong?: string;
+  /** Ngày bản ghi bắt đầu hiệu lực — thời điểm đơn được duyệt. */
   ngayVao: string;
+  /** Ngày RỜI ĐI thực tế. NULL khi còn hiệu lực. */
   ngayRa?: string;
   trangThai: TrangThaiXepPhong;
   lyDoKetThuc?: LyDoKetThucXepPhong;
+
+  /* ── P3 Bước 4: ghi nhận nhận phòng / trả phòng ──
+   * Tách khỏi ngayVao/ngayRa vì hai cặp trường trả lời hai câu hỏi khác nhau:
+   * ngayVao là mốc bản ghi có hiệu lực (lúc duyệt), còn thoiDiemNhanPhong là
+   * lúc sinh viên thực sự tới nhận chìa khóa — có thể cách nhau nhiều ngày. */
+
+  /** NULL khi chưa check-in. Đây là căn cứ chặn check-in hai lần. */
+  thoiDiemNhanPhong?: string;
+  /** Mã NGƯỜI DÙNG thực hiện check-in. */
+  maNguoiNhanPhong?: string;
+  ghiChuNhanPhong?: string;
+
+  thoiDiemTraPhong?: string;
+  maNguoiTraPhong?: string;
+  ghiChuTraPhong?: string;
 }
 
 export interface HopDong extends DauVetThoiGian {

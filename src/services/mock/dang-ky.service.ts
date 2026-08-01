@@ -34,6 +34,7 @@ import type {
   SinhVien, ThamSoTruyVan,
 } from '@/types';
 import { giuChoService } from './giu-cho.service';
+import { nhatKyService } from './nhat-ky.service';
 import { tinhQuyCho } from './phong.service';
 
 const DO_TRE_MS = 220;
@@ -45,9 +46,16 @@ const TRANG_THAI_DON_CON_HIEU_LUC: TrangThaiDon[] = [
 
 /**
  * Trạng thái sinh viên còn được tự hủy hồ sơ.
+ *
+ * Bám đúng BR-05: mọi trạng thái mà bảng chuyển tiếp cho phép đi tới "Đã hủy".
+ * Bao gồm cả "Yêu cầu bổ sung" — sinh viên bị trả hồ sơ về mà không muốn theo
+ * tiếp thì phải rút được ngay, không bắt họ nộp bổ sung rồi mới cho hủy.
+ *
  * Từ "Đã duyệt" trở đi phải qua Ban quản lý vì đã phát sinh nghĩa vụ hoàn tiền (BR-07).
  */
-const TRANG_THAI_DON_HUY_DUOC: TrangThaiDon[] = ['NHAP', 'CHO_THANH_TOAN', 'CHO_DUYET'];
+const TRANG_THAI_DON_HUY_DUOC: TrangThaiDon[] = [
+  'NHAP', 'CHO_THANH_TOAN', 'CHO_DUYET', 'YEU_CAU_BO_SUNG',
+];
 
 /* ═══════════════════════ Kiểu dữ liệu trả về cho UI ═══════════════════════ */
 
@@ -593,6 +601,50 @@ export class DangKyMockService {
     don.laDiemTamTinh = true;
     luuDb();
 
+    return deepClone(don);
+  }
+
+  /**
+   * NỘP BỔ SUNG: đưa hồ sơ từ "Yêu cầu bổ sung" trở lại hàng đợi duyệt.
+   *
+   * Không có bước này thì hồ sơ bị Ban quản lý trả về sẽ kẹt vĩnh viễn: BR-05
+   * chỉ cho "Yêu cầu bổ sung" đi tiếp sang "Chờ duyệt" hoặc "Đã hủy", nên nhân
+   * viên KHÔNG duyệt thẳng được — phải chờ chính sinh viên nộp lại.
+   *
+   * Giường không bị đụng tới: nó vẫn ở "Tạm giữ – chờ duyệt" suốt thời gian chờ
+   * bổ sung, đúng quyết định đã chốt là không thả chỗ của sinh viên ra.
+   */
+  async nopBoSung(maDon: string): Promise<DonDangKy> {
+    await delay(DO_TRE_MS);
+    const don = this.timDon(maDon);
+
+    if (don.trangThai !== 'YEU_CAU_BO_SUNG') {
+      throw new LoiNghiepVu(
+        'TRANG_THAI_KHONG_HOP_LE',
+        `Chỉ nộp bổ sung được cho hồ sơ đang ở trạng thái "Yêu cầu bổ sung". `
+        + `Hồ sơ ${maDon} đang ở "${don.trangThai}".`,
+      );
+    }
+
+    const truoc = don.trangThai;
+    this.chuyenTrangThai(don, 'CHO_DUYET');
+    // Hồ sơ quay lại hàng đợi thì mốc tie-break BR-04 tính lại từ lần nộp này
+    don.thoiGianNop = don.thoiDiemVaoTrangThai;
+    don.noiDungCanBoSung = undefined;
+    don.hanBoSung = undefined;
+
+    const sv = db().sinhVien.find((s) => s.maSo === don.maSinhVien);
+    nhatKyService.ghi({
+      maNguoiDung: don.maSinhVien,
+      tenNguoiDung: sv?.hoTen ?? don.maSinhVien,
+      hanhDong: 'NOP_BO_SUNG',
+      loaiDoiTuong: 'DonDangKy',
+      maDoiTuong: don.maDon,
+      giaTriTruoc: truoc,
+      giaTriSau: don.trangThai,
+    });
+
+    luuDb();
     return deepClone(don);
   }
 

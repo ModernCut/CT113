@@ -28,6 +28,8 @@ export const {
   kyLuatService, loaiThietBiService, thietBiService, yeuCauSuaChuaService,
   dotDangKyService, giaPhongService,
   dangKyService, giuChoService,
+  xetDuyetService, nhatKyService,
+  luuTruService, nhanTraPhongService, chuyenPhongService,
 } = mockServices;
 
 export { VI_TRI_KHO } from './mock';
@@ -35,6 +37,21 @@ export type { ThamSoChuyenTrangThai, DotDangKyCoThongKe } from './mock';
 export type {
   DieuKienDangKy, DonCuaToi, GiuongChonDuoc, KetQuaKiemTraDieuKien,
   LoaiPhongKhaDung, PhienGiuCho, PhongChonDuoc,
+} from './mock';
+
+export { LoaiDoiTuongKiemToan } from './mock';
+export type { HoSoChiTiet, HoSoXetDuyet, KetQuaHangLoat, ThamSoXuLy, ThamSoGhiNhatKy } from './mock';
+export {
+  kiemTraDuyet, kiemTraThamQuyen, kiemTraTuChoi, kiemTraYeuCauBoSung,
+} from './mock';
+
+export type {
+  GiuongChuyenDuoc, KetQuaChuyenPhong, KetQuaHangLoatLuuTru, LuuTruChiTiet,
+  LuuTruCoThongTin, ThamSoCheckIn, ThamSoCheckOut, ThamSoChuyenPhong,
+} from './mock';
+export {
+  kiemTraCheckIn, kiemTraCheckOut, kiemTraChuyenPhong, kiemTraGiuongNhanDuoc,
+  kiemTraHuyChoChuaNhan,
 } from './mock';
 
 /** BR-01: hàm tính quỹ chỗ — luôn tính lại tại thời điểm gọi, không cache. */

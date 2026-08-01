@@ -11,7 +11,8 @@ import { tinhDiemUuTien, tinhTongLePhi } from '@/config/constants';
 import type {
   DayNha, DonDangKy, DonViDaoTao, DotDangKy, GiaPhong, Giuong, HocKy, KhoaHoc,
   KhuKtx, KyLuat, Lop, LoaiPhong, LoaiThietBi, NamHoc, Nganh, NguoiDung,
-  NhanVienQuanLy, NhomUuTien, Phong, SinhVien, ThietBi, YeuCauSuaChua,
+  NhanVienQuanLy, NhatKyKiemToan, NhomUuTien, Phong, SinhVien, ThietBi,
+  XepPhong, YeuCauSuaChua,
 } from '@/types';
 
 /* ── Bộ sinh ngẫu nhiên có hạt giống (mulberry32) ── */
@@ -68,6 +69,9 @@ export interface DuLieuMau {
   giaPhong: GiaPhong[];
   dotDangKy: DotDangKy[];
   donDangKy: DonDangKy[];
+  xepPhong: XepPhong[];
+  /** BR-09: bản ghi CHỈ ĐỌC — không có thao tác sửa/xóa ở bất kỳ tầng nào. */
+  nhatKyKiemToan: NhatKyKiemToan[];
 }
 
 export function sinhDuLieuMau(): DuLieuMau {
@@ -482,6 +486,22 @@ export function sinhDuLieuMau(): DuLieuMau {
     const svGiuChoMau = svKhaDung.slice(1, SO_SV_DANH_RIENG);
     const svTaoDon = svKhaDung.slice(SO_SV_DANH_RIENG);
 
+    /*
+     * HAI NHÓM SINH VIÊN TÁCH RIÊNG CHO ĐƠN CHỜ DUYỆT VÀ ĐƠN ĐÃ CẤP GIƯỜNG.
+     *
+     * BR-00 điều kiện 3 và luật xét duyệt đều cấm một sinh viên có hai hồ sơ
+     * còn hiệu lực trong cùng một đợt. Nếu phát đơn theo vòng tròn trên toàn bộ
+     * danh sách thì mọi sinh viên đang có hồ sơ chờ duyệt cũng đã có sẵn hồ sơ
+     * "Đã cấp giường" — nhân viên sẽ KHÔNG duyệt được hồ sơ nào, cả hàng đợi bị
+     * khóa cứng ngay từ dữ liệu mẫu.
+     *
+     * Số giường "Tạm giữ – chờ duyệt" quyết định cần bao nhiêu sinh viên cho
+     * nhóm chờ duyệt, nên đếm trực tiếp thay vì ghim một con số tay.
+     */
+    const soDonChoDuyet = giuong.filter((g) => g.trangThai === 'TAM_GIU_CHO_DUYET').length;
+    const svChoDuyet = svTaoDon.slice(0, soDonChoDuyet);
+    const svDaCapGiuong = svTaoDon.slice(soDonChoDuyet);
+
     let iSv = 0;
     let stt = 0;
 
@@ -553,28 +573,34 @@ export function sinhDuLieuMau(): DuLieuMau {
 
     // 1) Giường DA_CAP → đơn đã duyệt và đã cấp giường
     for (const g of giuong.filter((x) => x.trangThai === 'DA_CAP')) {
-      const sv = svTaoDon[iSv++ % svTaoDon.length];
+      const sv = svDaCapGiuong[iSv++ % svDaCapGiuong.length];
       donDangKy.push(taoDon(sv, g.maGiuong, 'DA_CAP_GIUONG', int(14, 40)));
     }
 
-    // 2) Giường TAM_GIU_CHO_DUYET → đơn chờ duyệt hoặc yêu cầu bổ sung (đều GIỮ giường)
-    for (const g of giuong.filter((x) => x.trangThai === 'TAM_GIU_CHO_DUYET')) {
-      const sv = svTaoDon[iSv++ % svTaoDon.length];
+    /*
+     * 2) Giường TAM_GIU_CHO_DUYET → đơn chờ duyệt hoặc yêu cầu bổ sung (đều GIỮ giường)
+     *
+     * Mỗi sinh viên nhóm này nhận ĐÚNG MỘT đơn — không dùng phép chia dư — để
+     * hàng đợi xét duyệt ở bước 3 thực sự duyệt được (xem ghi chú ở phần khai
+     * báo svChoDuyet).
+     */
+    giuong.filter((x) => x.trangThai === 'TAM_GIU_CHO_DUYET').forEach((g, i) => {
+      const sv = svChoDuyet[i];
       const trangThai = chance(0.78) ? 'CHO_DUYET' : 'YEU_CAU_BO_SUNG';
       const don = taoDon(sv, g.maGiuong, trangThai, int(1, 11));
       donDangKy.push(don);
       g.maDonGiuCho = don.maDon;   // liên kết ngược giường → đơn
-    }
+    });
 
     // 3) Đơn không giữ giường: bị từ chối / đã hủy (giường đã trả về quỹ)
     for (let i = 0; i < 24; i++) {
-      const sv = svTaoDon[iSv++ % svTaoDon.length];
+      const sv = svDaCapGiuong[iSv++ % svDaCapGiuong.length];
       donDangKy.push(taoDon(sv, undefined, chance(0.55) ? 'BI_TU_CHOI' : 'DA_HUY', int(5, 30)));
     }
 
     // 4) Vài đơn nháp — sinh viên mở form nhưng chưa nộp
     for (let i = 0; i < 5; i++) {
-      const sv = svTaoDon[iSv++ % svTaoDon.length];
+      const sv = svDaCapGiuong[iSv++ % svDaCapGiuong.length];
       const don = taoDon(sv, undefined, 'NHAP', 0);
       don.thoiGianNop = undefined;
       donDangKy.push(don);
@@ -662,10 +688,90 @@ export function sinhDuLieuMau(): DuLieuMau {
     },
   ];
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  P3 BƯỚC 3 — XẾP PHÒNG VÀ NHẬT KÝ KIỂM TOÁN
+   *
+   *  Hai bảng này SUY RA từ dữ liệu đơn đã có, không sinh ngẫu nhiên:
+   *    đơn DA_CAP_GIUONG  → 1 bản ghi XepPhong "Đang ở" + 1 log DUYET
+   *    đơn BI_TU_CHOI     → 1 log TU_CHOI kèm đúng lý do đã lưu trên đơn
+   *    đơn YEU_CAU_BO_SUNG→ 1 log YEU_CAU_BO_SUNG kèm đúng nội dung đã lưu
+   *
+   *  Sinh độc lập sẽ tạo ra lịch sử mâu thuẫn với trạng thái hiện tại của đơn —
+   *  đúng cái bẫy đã tránh khi dựng quan hệ đơn ↔ giường ở bước 1.
+   * ══════════════════════════════════════════════════════════════════════ */
+  const xepPhong: XepPhong[] = [];
+  const nhatKyKiemToan: NhatKyKiemToan[] = [];
+  {
+    // Người xử lý mặc định của dữ liệu mẫu: tài khoản nhân viên QLKTX
+    const NGUOI_XU_LY = nguoiDung[1];
+    const hocKyCuaDot = new Map(dotDangKy.map((d) => [d.maDot, d.maHocKy]));
+    let sttXp = 0;
+    let sttLog = 0;
+
+    const ghiLog = (
+      don: DonDangKy,
+      hanhDong: NhatKyKiemToan['hanhDong'],
+      thoiDiem: string,
+      lyDo?: string,
+      giaTriTruoc?: string,
+    ): void => {
+      nhatKyKiemToan.push({
+        maLog: `LOG-${String(++sttLog).padStart(6, '0')}`,
+        thoiDiem,
+        maNguoiDung: NGUOI_XU_LY.maSo,
+        tenNguoiDung: NGUOI_XU_LY.hoTen,
+        hanhDong,
+        loaiDoiTuong: 'DonDangKy',
+        maDoiTuong: don.maDon,
+        giaTriTruoc,
+        giaTriSau: don.trangThai,
+        lyDo,
+      });
+    };
+
+    /*
+     * P3 Bước 4 — cứ 1 trong 12 bản ghi để ở "Chờ nhận phòng".
+     *
+     * Đại đa số sinh viên trong dữ liệu mẫu là người đã ở từ trước nên phải là
+     * "Đang ở" kèm mốc nhận phòng. Nhưng nếu KHÔNG có bản ghi nào chờ nhận thì
+     * màn hình check-in mở ra trống trơn, không demo được. Con số 1/12 đủ để
+     * mỗi trang danh sách đều có vài dòng thao tác được.
+     */
+    const CU_MOI_N_BAN_GHI_CHUA_NHAN_PHONG = 12;
+
+    for (const don of donDangKy) {
+      if (don.trangThai === 'DA_CAP_GIUONG' && don.maGiuong) {
+        const thoiDiem = don.thoiDiemXuLy ?? don.thoiDiemVaoTrangThai;
+        const chuaNhanPhong = (sttXp + 1) % CU_MOI_N_BAN_GHI_CHUA_NHAN_PHONG === 0;
+
+        xepPhong.push({
+          maXepPhong: `XP-2026-${String(++sttXp).padStart(5, '0')}`,
+          maSinhVien: don.maSinhVien,
+          maGiuong: don.maGiuong,
+          maHocKy: hocKyCuaDot.get(don.maDot) ?? '',
+          maDon: don.maDon,
+          ngayVao: thoiDiem,
+          trangThai: chuaNhanPhong ? 'CHO_NHAN_PHONG' : 'DANG_O',
+          // Sinh viên đã ở thì nhận phòng ngay ngày được duyệt
+          thoiDiemNhanPhong: chuaNhanPhong ? undefined : thoiDiem,
+          maNguoiNhanPhong: chuaNhanPhong ? undefined : NGUOI_XU_LY.maSo,
+          ...stamp(),
+        });
+        ghiLog(don, 'DUYET', thoiDiem, undefined, 'CHO_DUYET');
+        if (!chuaNhanPhong) ghiLog(don, 'CHECK_IN', thoiDiem);
+      } else if (don.trangThai === 'BI_TU_CHOI') {
+        ghiLog(don, 'TU_CHOI', don.thoiDiemXuLy ?? don.thoiDiemVaoTrangThai, don.lyDoTuChoi, 'CHO_DUYET');
+      } else if (don.trangThai === 'YEU_CAU_BO_SUNG') {
+        ghiLog(don, 'YEU_CAU_BO_SUNG', don.thoiDiemVaoTrangThai, don.noiDungCanBoSung, 'CHO_DUYET');
+      }
+    }
+  }
+
   return {
     donViDaoTao, nganh, khoaHoc, lop, namHoc, hocKy, nhomUuTien, sinhVien,
     khuKtx, dayNha, loaiPhong, phong, giuong, nhanVienQuanLy, nguoiDung,
     kyLuat, loaiThietBi, thietBi, yeuCauSuaChua,
     giaPhong, dotDangKy, donDangKy,
+    xepPhong, nhatKyKiemToan,
   };
 }

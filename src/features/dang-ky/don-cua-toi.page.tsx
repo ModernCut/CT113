@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bed, ClipboardList, DoorOpen, Plus, XCircle } from 'lucide-react';
+import { Bed, ClipboardList, DoorOpen, FileUp, Plus, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TRANG_THAI_DON_META } from '@/config/enums';
 import { useAuth } from '@/features/auth/auth.store';
-import { dinhDangNgayGio, dinhDangTien } from '@/lib/format';
+import { dinhDangNgay, dinhDangNgayGio, dinhDangTien } from '@/lib/format';
 import { dangKyService } from '@/services';
 import type { DonCuaToi } from '@/services';
 import { LoiNghiepVu } from '@/types';
@@ -57,6 +57,23 @@ export function DonCuaToiPage() {
     },
     onError: (e) =>
       toast.error(e instanceof LoiNghiepVu ? e.message : 'Không hủy được hồ sơ', { duration: 8000 }),
+  });
+
+  /**
+   * BR-05: "Yêu cầu bổ sung" chỉ đi tiếp được sang "Chờ duyệt", và chỉ sinh viên
+   * mới kích hoạt được bước đó. Không có nút này thì hồ sơ bị Ban quản lý trả về
+   * sẽ kẹt vĩnh viễn — nhân viên không duyệt thẳng được.
+   */
+  const nopBoSungMutation = useMutation({
+    mutationFn: (maDon: string) => dangKyService.nopBoSung(maDon),
+    onSuccess: (don) => {
+      lamMoi();
+      toast.success(`Đã nộp bổ sung cho hồ sơ ${don.maDon}`, {
+        description: 'Hồ sơ quay lại hàng đợi chờ duyệt. Giường của bạn vẫn được giữ nguyên.',
+      });
+    },
+    onError: (e) =>
+      toast.error(e instanceof LoiNghiepVu ? e.message : 'Không nộp bổ sung được', { duration: 8000 }),
   });
 
   /** BR-02: hết giờ giữ chỗ thì hồ sơ tạm biến mất — tải lại danh sách cho khớp. */
@@ -117,16 +134,28 @@ export function DonCuaToiPage() {
                     <p className="text-xs text-muted-foreground">{d.tenDot}</p>
                   </div>
 
-                  {d.huyDuoc && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDangHuy(d)}
-                      dangTai={huyMutation.isPending && dangHuy?.maDon === d.maDon}
-                    >
-                      <XCircle /> Hủy đăng ký
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {d.trangThai === 'YEU_CAU_BO_SUNG' && (
+                      <Button
+                        size="sm"
+                        onClick={() => nopBoSungMutation.mutate(d.maDon)}
+                        dangTai={nopBoSungMutation.isPending
+                          && nopBoSungMutation.variables === d.maDon}
+                      >
+                        <FileUp /> Nộp bổ sung
+                      </Button>
+                    )}
+                    {d.huyDuoc && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDangHuy(d)}
+                        dangTai={huyMutation.isPending && dangHuy?.maDon === d.maDon}
+                      >
+                        <XCircle /> Hủy đăng ký
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Đồng hồ đầy đủ chỉ hiện ở hồ sơ đang trong phiên giữ chỗ */}
@@ -152,13 +181,26 @@ export function DonCuaToiPage() {
                     Điểm ưu tiên {d.diemUuTien}{d.laDiemTamTinh && ' (tạm tính)'}
                   </span>
                   {d.mienGiam > 0 && <span>Miễn giảm {dinhDangTien(d.mienGiam)}</span>}
-                  {d.lyDoTuChoi && (
-                    <span className="w-full text-destructive">Lý do từ chối: {d.lyDoTuChoi}</span>
-                  )}
-                  {d.noiDungCanBoSung && (
-                    <span className="w-full text-warning">Cần bổ sung: {d.noiDungCanBoSung}</span>
-                  )}
                 </div>
+
+                {d.lyDoTuChoi && (
+                  <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+                    <span className="font-medium">Lý do từ chối: </span>{d.lyDoTuChoi}
+                  </p>
+                )}
+
+                {/* Yêu cầu bổ sung là việc sinh viên PHẢI làm — không để lẫn vào chân thẻ */}
+                {d.noiDungCanBoSung && (
+                  <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+                    <p><span className="font-medium">Cần bổ sung: </span>{d.noiDungCanBoSung}</p>
+                    {d.hanBoSung && (
+                      <p className="mt-1 text-xs">
+                        Hạn nộp: <strong>{dinhDangNgay(d.hanBoSung)}</strong>
+                        {' · '}Giường của bạn vẫn được giữ trong thời gian này.
+                      </p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}

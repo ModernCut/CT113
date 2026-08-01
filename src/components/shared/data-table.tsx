@@ -4,6 +4,7 @@ import {
   ChevronsUpDown, Download, Search, Upload, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -29,10 +30,25 @@ export interface CotBang<T> {
   canPhai?: boolean;
 }
 
+/**
+ * Cấu hình chọn nhiều dòng. Bỏ trống thì bảng không có cột chọn — nhờ vậy mọi
+ * màn hình danh mục sẵn có không đổi một dòng nào.
+ */
+export interface CauHinhChonNhieu<T> {
+  daChon: string[];
+  onDoiChon: (khoa: string[]) => void;
+  /**
+   * Lý do một dòng KHÔNG được chọn, null nếu chọn được.
+   * Trả về lý do thay vì boolean để ô checkbox nói được vì sao nó bị khóa.
+   */
+  khongChonDuoc?: (row: T) => string | null;
+}
+
 interface DataTableProps<T> {
   cot: CotBang<T>[];
   duLieu: T[];
   tongSo: number;
+  chonNhieu?: CauHinhChonNhieu<T>;
   /** Hàm lấy khóa duy nhất của mỗi dòng — bắt buộc, tránh dùng index làm key. */
   layKhoa: (row: T) => string;
   dangTai?: boolean;
@@ -60,7 +76,7 @@ interface DataTableProps<T> {
  * trải nghiệm nhất quán và không lặp code.
  */
 export function DataTable<T>({
-  cot, duLieu, tongSo, layKhoa, dangTai = false, bang,
+  cot, duLieu, tongSo, layKhoa, dangTai = false, bang, chonNhieu,
   placeholderTimKiem = 'Tìm kiếm…', boLocThem, onBamDong, renderHanhDong,
   hienNutXuatNhap = false, onXuatFile, onNhapFile,
   tieuDeRong = 'Không có dữ liệu', moTaRong,
@@ -71,7 +87,36 @@ export function DataTable<T>({
   const tongSoTrang = soDong > 0 ? Math.max(1, Math.ceil(tongSo / soDong)) : 1;
   const tuDong = tongSo === 0 ? 0 : (trang - 1) * soDong + 1;
   const denDong = Math.min(trang * soDong, tongSo);
-  const soCotHienThi = cot.length + (renderHanhDong ? 1 : 0);
+  const soCotHienThi = cot.length + (renderHanhDong ? 1 : 0) + (chonNhieu ? 1 : 0);
+
+  /*
+   * Ô "chọn tất cả" chỉ tác động lên TRANG HIỆN TẠI, không phải toàn bộ kết quả.
+   * Chọn ngầm vài trăm dòng người dùng chưa từng nhìn thấy rồi duyệt hàng loạt
+   * là cách nhanh nhất để gây ra tai nạn dữ liệu.
+   */
+  const khoaChonDuocTrenTrang = chonNhieu
+    ? duLieu.filter((r) => !chonNhieu.khongChonDuoc?.(r)).map(layKhoa)
+    : [];
+  const daChonHet = khoaChonDuocTrenTrang.length > 0
+    && khoaChonDuocTrenTrang.every((k) => chonNhieu!.daChon.includes(k));
+
+  const doiChonTatCa = () => {
+    if (!chonNhieu) return;
+    chonNhieu.onDoiChon(
+      daChonHet
+        ? chonNhieu.daChon.filter((k) => !khoaChonDuocTrenTrang.includes(k))
+        : [...new Set([...chonNhieu.daChon, ...khoaChonDuocTrenTrang])],
+    );
+  };
+
+  const doiChonMot = (khoa: string) => {
+    if (!chonNhieu) return;
+    chonNhieu.onDoiChon(
+      chonNhieu.daChon.includes(khoa)
+        ? chonNhieu.daChon.filter((k) => k !== khoa)
+        : [...chonNhieu.daChon, khoa],
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -108,6 +153,16 @@ export function DataTable<T>({
         <Table>
           <TableHeader>
             <TableRow>
+              {chonNhieu && (
+                <TableHead className="w-[1%]">
+                  <Checkbox
+                    checked={daChonHet}
+                    disabled={khoaChonDuocTrenTrang.length === 0}
+                    onCheckedChange={doiChonTatCa}
+                    aria-label="Chọn tất cả dòng trong trang này"
+                  />
+                </TableHead>
+              )}
               {cot.map((c) => {
                 const dangSapXep = sapXepTheo === c.khoa;
                 return (
@@ -148,12 +203,27 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              duLieu.map((row) => (
+              duLieu.map((row) => {
+                const khoa = layKhoa(row);
+                const lyDoKhoa = chonNhieu?.khongChonDuoc?.(row) ?? null;
+                return (
                 <TableRow
-                  key={layKhoa(row)}
+                  key={khoa}
                   onClick={onBamDong ? () => onBamDong(row) : undefined}
                   className={cn(onBamDong && 'cursor-pointer')}
+                  data-state={chonNhieu?.daChon.includes(khoa) ? 'selected' : undefined}
                 >
+                  {chonNhieu && (
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={chonNhieu.daChon.includes(khoa)}
+                        disabled={Boolean(lyDoKhoa)}
+                        title={lyDoKhoa ?? undefined}
+                        onCheckedChange={() => doiChonMot(khoa)}
+                        aria-label={`Chọn dòng ${khoa}`}
+                      />
+                    </TableCell>
+                  )}
                   {cot.map((c) => (
                     <TableCell key={c.khoa} className={cn(c.className, c.canPhai && 'text-right tabular-nums')}>
                       {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.khoa] ?? '—')}
@@ -165,7 +235,8 @@ export function DataTable<T>({
                     </TableCell>
                   )}
                 </TableRow>
-              ))
+                );
+              })
             )}
           </TableBody>
         </Table>

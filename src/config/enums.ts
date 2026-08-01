@@ -66,6 +66,50 @@ export function laChuyenTrangThaiHopLe(tu: TrangThaiDon, den: TrangThaiDon): boo
   return CHUYEN_TRANG_THAI_DON_HOP_LE[tu].includes(den);
 }
 
+/**
+ * TRẠNG THÁI HỒ SƠ ĐỂ HIỂN THỊ — trường TÍNH TOÁN, không lưu trong DB.
+ *
+ * Bằng đúng TrangThaiDon cộng thêm "Hết hạn". Lý do không lưu thành trạng thái
+ * thật: BR-05 nói đơn ở "Chờ duyệt" quá HAN_TU_HUY_DON_NGAY ngày sẽ bị hệ thống
+ * tự hủy — tức "hết hạn" là hệ quả của việc SO SÁNH THỜI GIAN, không phải một
+ * quyết định của ai. Lưu nó vào DB sẽ cần người bấm nút đúng thời khắc, y hệt
+ * bài toán đã gặp với TrangThaiDotHienThi.
+ *
+ * Hết hạn KHÔNG chặn nhân viên xử lý đơn — nó chỉ là cảnh báo rằng hồ sơ đã quá
+ * hạn xử lý. Việc tự động hủy kèm hoàn tiền thuộc BR-07, sẽ làm ở phase P4.
+ */
+export const TrangThaiHoSoHienThi = {
+  ...TrangThaiDon,
+  HET_HAN: 'HET_HAN',
+} as const;
+export type TrangThaiHoSoHienThi = (typeof TrangThaiHoSoHienThi)[keyof typeof TrangThaiHoSoHienThi];
+
+export const TRANG_THAI_HO_SO_HIEN_THI_META: Record<TrangThaiHoSoHienThi, EnumMeta> = {
+  ...TRANG_THAI_DON_META,
+  HET_HAN: { label: 'Hết hạn xử lý', variant: 'destructive' },
+};
+
+/** Chỉ hồ sơ đang chờ người xử lý mới có khái niệm "quá hạn". */
+const TRANG_THAI_DON_CHO_XU_LY: TrangThaiDon[] = ['CHO_DUYET', 'YEU_CAU_BO_SUNG'];
+
+/**
+ * Suy ra trạng thái hiển thị của hồ sơ tại một thời điểm.
+ *
+ * `soNgayQuaHan` lấy từ CAU_HINH.HAN_TU_HUY_DON_NGAY — truyền vào thay vì import
+ * để file enum không phụ thuộc ngược lên file cấu hình tham số.
+ */
+export function tinhTrangThaiHoSo(
+  don: { trangThai: TrangThaiDon; thoiDiemVaoTrangThai: string },
+  soNgayQuaHan: number,
+  thoiDiem: Date = new Date(),
+): TrangThaiHoSoHienThi {
+  if (!TRANG_THAI_DON_CHO_XU_LY.includes(don.trangThai)) return don.trangThai;
+
+  const soNgayDaCho =
+    (thoiDiem.getTime() - new Date(don.thoiDiemVaoTrangThai).getTime()) / 86_400_000;
+  return soNgayDaCho > soNgayQuaHan ? 'HET_HAN' : don.trangThai;
+}
+
 /* ─────────────────────────── A2. Trạng thái giường (BR-02, BR-08) ─────────────────────────── */
 
 export const TrangThaiGiuong = {
@@ -137,6 +181,15 @@ export function tinhMucDoLapDay(soChoKhaDung: number, soGiuongThietKe: number): 
 /* ─────────────────────────── A4. Trạng thái xếp phòng ─────────────────────────── */
 
 export const TrangThaiXepPhong = {
+  /**
+   * Đã được duyệt và giữ giường, nhưng sinh viên CHƯA tới nhận phòng.
+   *
+   * Bổ sung so với CDM v2 §A4 (quyết định P3 Bước 4): thiếu trạng thái này thì
+   * "Đang ở" mang hai nghĩa lẫn lộn — vừa là "đã được cấp chỗ", vừa là "thực sự
+   * có mặt trong phòng" — và danh sách sinh viên đang lưu trú sẽ đếm cả những
+   * người chưa từng đặt chân tới ký túc xá.
+   */
+  CHO_NHAN_PHONG: 'CHO_NHAN_PHONG',
   DANG_O: 'DANG_O',
   DA_TRA_PHONG: 'DA_TRA_PHONG',
   DA_CHUYEN_PHONG: 'DA_CHUYEN_PHONG',
@@ -144,10 +197,38 @@ export const TrangThaiXepPhong = {
 export type TrangThaiXepPhong = (typeof TrangThaiXepPhong)[keyof typeof TrangThaiXepPhong];
 
 export const TRANG_THAI_XEP_PHONG_META: Record<TrangThaiXepPhong, EnumMeta> = {
+  CHO_NHAN_PHONG: { label: 'Chờ nhận phòng', variant: 'warning' },
   DANG_O: { label: 'Đang ở', variant: 'success' },
   DA_TRA_PHONG: { label: 'Đã trả phòng', variant: 'secondary' },
   DA_CHUYEN_PHONG: { label: 'Đã chuyển phòng', variant: 'info' },
 };
+
+/**
+ * Máy trạng thái lưu trú — một chiều, cùng tinh thần BR-05.
+ *
+ *   Chờ nhận phòng ─[check-in]→ Đang ở ─[check-out]→ Đã trả phòng
+ *          │                      │
+ *          │                      └─[chuyển phòng]→ Đã chuyển phòng (sinh bản ghi mới)
+ *          └─[trả chỗ trước khi nhận]→ Đã trả phòng
+ */
+export const CHUYEN_TRANG_THAI_XEP_PHONG_HOP_LE: Record<TrangThaiXepPhong, TrangThaiXepPhong[]> = {
+  CHO_NHAN_PHONG: ['DANG_O', 'DA_TRA_PHONG'],
+  DANG_O: ['DA_TRA_PHONG', 'DA_CHUYEN_PHONG'],
+  DA_TRA_PHONG: [],
+  DA_CHUYEN_PHONG: [],
+};
+
+export function laChuyenTrangThaiXepPhongHopLe(
+  tu: TrangThaiXepPhong,
+  den: TrangThaiXepPhong,
+): boolean {
+  return CHUYEN_TRANG_THAI_XEP_PHONG_HOP_LE[tu].includes(den);
+}
+
+/** Bản ghi xếp phòng còn hiệu lực — sinh viên vẫn đang chiếm giường. */
+export const TRANG_THAI_XEP_PHONG_CON_HIEU_LUC: TrangThaiXepPhong[] = [
+  'CHO_NHAN_PHONG', 'DANG_O',
+];
 
 export const LyDoKetThucXepPhong = {
   HET_HOC_KY: 'HET_HOC_KY',
@@ -473,6 +554,17 @@ export const HanhDongKiemToan = {
   DUYET: 'DUYET',
   TU_CHOI: 'TU_CHOI',
   YEU_CAU_BO_SUNG: 'YEU_CAU_BO_SUNG',
+  /**
+   * Sinh viên nộp bổ sung, đưa hồ sơ trở lại hàng đợi duyệt.
+   * BR-09 không bắt buộc ghi vết hành động này, nhưng thiếu nó thì timeline đứt
+   * quãng: hồ sơ tự nhiên nhảy từ "Yêu cầu bổ sung" về "Chờ duyệt" mà không ai
+   * biết vì sao và lúc nào.
+   */
+  NOP_BO_SUNG: 'NOP_BO_SUNG',
+  /* ── P3 Bước 4: vòng đời lưu trú ── */
+  CHECK_IN: 'CHECK_IN',
+  CHECK_OUT: 'CHECK_OUT',
+  CHUYEN_PHONG: 'CHUYEN_PHONG',
   THAY_DOI_DANH_MUC: 'THAY_DOI_DANH_MUC',
   CAU_HINH_BANG_GIA: 'CAU_HINH_BANG_GIA',
   CHUYEN_TRANG_THAI_KHONG_HOP_LE: 'CHUYEN_TRANG_THAI_KHONG_HOP_LE',
@@ -483,6 +575,10 @@ export const HANH_DONG_KIEM_TOAN_META: Record<HanhDongKiemToan, EnumMeta> = {
   DUYET: { label: 'Duyệt đơn', variant: 'success' },
   TU_CHOI: { label: 'Từ chối đơn', variant: 'destructive' },
   YEU_CAU_BO_SUNG: { label: 'Yêu cầu bổ sung', variant: 'warning' },
+  NOP_BO_SUNG: { label: 'Sinh viên nộp bổ sung', variant: 'info' },
+  CHECK_IN: { label: 'Nhận phòng', variant: 'success' },
+  CHECK_OUT: { label: 'Trả phòng', variant: 'secondary' },
+  CHUYEN_PHONG: { label: 'Chuyển phòng', variant: 'info' },
   THAY_DOI_DANH_MUC: { label: 'Thay đổi danh mục', variant: 'info' },
   CAU_HINH_BANG_GIA: { label: 'Cấu hình bảng giá', variant: 'info' },
   CHUYEN_TRANG_THAI_KHONG_HOP_LE: { label: 'Chuyển trạng thái không hợp lệ', variant: 'destructive' },

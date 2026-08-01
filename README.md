@@ -32,6 +32,8 @@ npm run test              # chạy toàn bộ
 npm run test regression   # chỉ chạy hồi quy P0–P2
 npm run test p3-buoc1     # chỉ chạy bộ P3 bước 1
 npm run test p3-buoc2     # chỉ chạy bộ P3 bước 2
+npm run test p3-buoc3     # chỉ chạy bộ P3 bước 3
+npm run test p3-buoc4     # chỉ chạy bộ P3 bước 4
 ```
 
 Các bộ test nằm ở `tests/`, chạy trực tiếp trên tầng service với mock DB.
@@ -152,12 +154,23 @@ src/
 | **P0** | Nền tảng, layout, dark mode, auth 3 vai trò, service layer, DataTable | ✅ **Hoàn thành** |
 | **P1** | **Danh mục**: Khu, Dãy nhà, Loại phòng, Phòng, Giường, Sơ đồ giường, Học vụ (Năm học → Lớp), Nhân viên | ✅ **Hoàn thành** |
 | **P2** | **Đối tượng & tài sản**: Sinh viên (chi tiết, import/export, kỷ luật, nhóm ưu tiên), Loại thiết bị, Thiết bị, Phân bổ tài sản, Yêu cầu sửa chữa | ✅ **Hoàn thành** |
-| P3 | ⭐ Lõi nghiệp vụ: Đợt đăng ký ✅, Đăng ký KTX + Giữ chỗ 10 phút ✅, Xét duyệt, Xếp phòng, Hợp đồng, Nhận/Trả phòng | 🔄 **Đang làm** (xong bước 1–2) |
+| **P3** | ⭐ **Lõi nghiệp vụ**: Đợt đăng ký · Đăng ký + Giữ chỗ 10 phút · Xét duyệt + Xếp phòng · Nhận/Trả/Chuyển phòng | ✅ **Hoàn thành** (4 bước) |
 | P4 | Quản lý tài chính: Hóa đơn, Chi tiết hóa đơn, Thanh toán, Hoàn tiền | ⏳ |
 | P5 | Dashboard & báo cáo: Thống kê, Biểu đồ, Dashboard, Báo cáo | ⏳ |
 
 Các màn hình chưa làm vẫn có route và hiển thị trang tạm ghi rõ thuộc phase nào —
 để thấy được toàn cảnh hệ thống ngay từ bây giờ.
+
+> **Hai hạng mục lõi nghiệp vụ chưa xếp lịch.** Cả hai đều thuộc use case UC-23 và
+> phụ thuộc thực thể `HOPDONG` (CDM v2 §3.12), chưa được xây ở P3:
+>
+> | Hạng mục | Route | Vì sao chưa làm |
+> |---|---|---|
+> | Quản lý hợp đồng lưu trú | `/hop-dong`, `/hop-dong/cua-toi` | Chưa tới lượt trong 4 bước đã giao của P3 |
+> | Gia hạn lưu trú | (trong màn hình hợp đồng) | `NgayBatDau`/`NgayKetThuc` thuộc `HOPDONG`; thêm cột hạn trên `XEP_PHONG` sẽ tạo nguồn sự thật thứ hai — xem cảnh báo ở CDM v2 §3.12 |
+>
+> Cần quyết định xếp vào P4 hay tách thành phase riêng trước khi bắt đầu tài chính,
+> vì hóa đơn ở P4 nhiều khả năng cần tham chiếu hợp đồng.
 
 ### Màn hình P1 đã hoàn thành (13 màn hình)
 
@@ -248,6 +261,67 @@ const GIU_CHO_DEMO_GIAY: number | null = 30;   // null = 10 phút theo BR-02
 | **BR-02** — Hết hạn | Không có server chạy nền nên dùng *lazy expiry*: mọi thao tác đọc/ghi đều quét và thu hồi phiên quá hạn trước |
 | **BR-03** — Lệ phí | Đóng băng đơn giá tại thời điểm tạo đơn, dùng chung `tinhTongLePhi()` với seed |
 | **BR-05** — Vòng đời đơn | Xác nhận đi qua Nháp → Chờ thanh toán → Chờ duyệt, mỗi bước đều qua `laChuyenTrangThaiHopLe()`. P4 chỉ cần chèn cổng thanh toán vào giữa |
+
+### Màn hình P3 Bước 3 đã hoàn thành
+
+| Màn hình | Route | Vai trò | Ghi chú |
+|---|---|---|---|
+| Duyệt đơn đăng ký | `/dang-ky/duyet-don` | NV, QTV | Hàng đợi sắp theo BR-04, chọn nhiều, duyệt/từ chối hàng loạt |
+| Chi tiết hồ sơ | (dialog) | NV, QTV | 7 cụm thông tin + tab timeline lịch sử xử lý |
+
+### Nghiệp vụ đã cài đặt ở P3 Bước 3
+
+| Quy tắc | Cài đặt |
+|---|---|
+| **BR-04** — Thứ tự hàng đợi | Mặc định sắp điểm ưu tiên giảm dần, đồng điểm thì đơn nộp sớm đứng trước. Đây là thứ tự **nghiệp vụ**, đặt ở service chứ không phải mặc định của bảng |
+| **BR-05** — Vòng đời đơn | Duyệt đi trọn chuỗi `Chờ duyệt → Đã duyệt → Đã cấp giường`. `Yêu cầu bổ sung` **không** duyệt thẳng được, phải chờ sinh viên nộp lại |
+| **BR-06** — Thẩm quyền | Không tự xử lý hồ sơ của chính mình; từ chối cần lý do ≥ 20 ký tự; yêu cầu bổ sung cần nội dung ≥ 10 ký tự và hạn chót trong tương lai |
+| **BR-09** — Nhật ký kiểm toán | `NhatKyMockService` **cố ý không có** `capNhat`/`xoa` — không thể sửa nhật ký kể cả khi gọi nhầm |
+| Duyệt | Hồ sơ → Đã cấp giường · giường → Đã cấp · sinh bản ghi `XepPhong` "Đang ở" · ghi log. Bốn việc xảy ra cùng nhau, mọi kiểm tra chạy trước khi chạm dữ liệu |
+| Từ chối | Giường lập tức trả về quỹ chung, hồ sơ gỡ liên kết giường, lưu lý do |
+| Yêu cầu bổ sung | **Vẫn giữ giường** — sinh viên thiếu giấy tờ không nên mất luôn chỗ đã chọn |
+| Hàng loạt | Không dừng ở lỗi đầu tiên; mỗi hồ sơ xử lý độc lập, lỗi gom lại báo cáo |
+| "Hết hạn xử lý" | Trường **tính toán** từ `HAN_TU_HUY_DON_NGAY`, không lưu DB. Chỉ cảnh báo, không chặn nhân viên xử lý |
+
+### Màn hình P3 Bước 4 đã hoàn thành
+
+| Màn hình | Route | Vai trò | Ghi chú |
+|---|---|---|---|
+| Quản lý lưu trú | `/xep-phong` | NV, QTV | Nhận phòng, trả phòng, chuyển phòng, thu hồi chỗ; trả phòng hàng loạt |
+| Chi tiết lưu trú | (dialog) | NV, QTV | Thông tin sinh viên/chỗ ở/mốc thời gian + tab timeline |
+
+### Nghiệp vụ đã cài đặt ở P3 Bước 4
+
+| Quy tắc | Cài đặt |
+|---|---|
+| **Trạng thái mới `CHO_NHAN_PHONG`** | Bổ sung so với CDM v2 §A4. Duyệt đơn chỉ CẤP CHỖ, chưa phải đã ở — thiếu trạng thái này thì "Đang ở" mang hai nghĩa lẫn lộn và danh sách lưu trú đếm cả người chưa tới ký túc xá |
+| **Máy trạng thái lưu trú** | `Chờ nhận phòng → Đang ở → Đã trả phòng`, nhánh phụ `Đang ở → Đã chuyển phòng`. Một chiều, cùng tinh thần BR-05 |
+| **BR-01** — Chuyển phòng | Chỉ hiện phòng đang khai thác và đúng giới tính phục vụ. Trả phòng cộng lại một chỗ vào quỹ |
+| **BR-02** — Giải phóng giường | Trả phòng là điểm DUY NHẤT đưa giường từ "Đã cấp" về "Trống" |
+| **BR-09** — Nhật ký | Mọi thao tác ghi log; chuyển phòng ghi vết trên **cả hai** bản ghi để tra từ phía nào cũng thấy đủ |
+| Chuyển phòng | **Không sửa đè** — đóng bản ghi cũ (`Đã chuyển phòng`) và mở bản ghi mới. Giữ được lịch sử "tháng trước sinh viên ở đâu", cần khi đối soát hóa đơn phòng ở P4 |
+| Thu hồi chỗ chưa nhận | Nhánh riêng của trả phòng, dùng khi sinh viên được cấp chỗ nhưng không tới — về nghiệp vụ không phải "trả phòng" vì chưa ai từng ở |
+| Timeline | Gộp mốc của **đơn** và các bản ghi xếp phòng **sinh ra từ chính đơn đó** |
+
+> **Gia hạn lưu trú không thuộc Bước 4.** CDM v2 §3.12 đặt `NgayBatDau`/`NgayKetThuc` ở
+> `HOPDONG` và ghi rõ hợp đồng thay đổi khi "ký mới / **gia hạn** / thanh lý". Thêm cột hạn
+> trên `XEP_PHONG` sẽ tạo nguồn sự thật thứ hai — đúng thứ §3.12 cảnh báo. Gia hạn được
+> hoãn sang Bước 5 cùng hợp đồng (quyết định đã chốt).
+
+### Nợ kỹ thuật đã ghi nhận
+
+Các vấn đề đã biết và đã quyết định hoãn xử lý được ghi tại
+[doc/technical-debt.md](doc/technical-debt.md) — mỗi mục nêu rõ mô tả, nguyên nhân, ảnh
+hưởng, giải pháp đề xuất, lý do chưa xử lý, mức độ ưu tiên và giai đoạn dự kiến xử lý.
+Đáng chú ý nhất:
+
+- **TD-01** — Dữ liệu mẫu có sinh viên nam ở phòng nữ (luồng thật đã chặn đúng theo BR-01;
+  nên dọn trước khi làm báo cáo thống kê ở P5).
+- ~~**TD-02**~~ — ✅ đã xử lý ở Bước 4: `tinhQuyCho()` nay đọc số sinh viên đang ở trực tiếp
+  từ bảng `XepPhong`.
+- **TD-05** — Dữ liệu mẫu có 938 giường đã cấp cho 240 sinh viên nên mỗi người gánh tới 7
+  chỗ ở cùng lúc, vi phạm BR-02 ngay từ seed. Luồng thật không tạo thêm vi phạm; nên dọn
+  cùng lúc với TD-01.
 
 ### Ghi chú kiến trúc P1
 

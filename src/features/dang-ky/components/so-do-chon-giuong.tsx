@@ -2,14 +2,32 @@ import { motion } from 'framer-motion';
 import { Bed, Check, Lock } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import type { GiuongChonDuoc } from '@/services';
+import type { TrangThaiGiuong } from '@/config/enums';
 
-interface SoDoChonGiuongProps {
-  giuong: GiuongChonDuoc[];
+/**
+ * Hình dạng tối thiểu để vẽ một ô giường.
+ *
+ * Khai báo theo cấu trúc thay vì buộc vào một kiểu cụ thể để sơ đồ dùng được
+ * cho cả luồng SINH VIÊN CHỌN GIƯỜNG (P3 Bước 2, kiểu GiuongChonDuoc) lẫn
+ * luồng NHÂN VIÊN CHUYỂN PHÒNG (P3 Bước 4, kiểu GiuongChuyenDuoc) — hai kiểu
+ * khác nhau nhưng cần đúng một cách hiển thị.
+ */
+export interface ONhoGiuong {
+  maGiuong: string;
+  stt: number;
+  trangThai: TrangThaiGiuong;
+  chonDuoc: boolean;
+  /** Giường của chính người đang xem — chỉ luồng đăng ký dùng tới. */
+  laCuaToi?: boolean;
+  lyDoKhongChon?: string;
+}
+
+interface SoDoChonGiuongProps<T extends ONhoGiuong> {
+  giuong: T[];
   maGiuongDangChon?: string;
   dangTai?: boolean;
   sucChua: number;
-  onChon: (giuong: GiuongChonDuoc) => void;
+  onChon: (giuong: T) => void;
 }
 
 /**
@@ -23,7 +41,7 @@ interface SoDoChonGiuongProps {
  *   Đỏ   — Đã có sinh viên ở
  *   Xám  — Ngừng khai thác
  */
-const MAU_O_GIUONG: Record<GiuongChonDuoc['trangThai'], string> = {
+const MAU_O_GIUONG: Record<TrangThaiGiuong, string> = {
   TRONG: 'border-success/50 bg-success/10 text-success hover:bg-success/20',
   TAM_GIU: 'border-warning/60 bg-warning/15 text-warning',
   TAM_GIU_CHO_DUYET: 'border-warning/60 bg-warning/15 text-warning',
@@ -38,9 +56,9 @@ const CHU_GIAI: { mau: string; nhan: string }[] = [
   { mau: MAU_O_GIUONG.NGUNG_KHAI_THAC, nhan: 'Ngừng khai thác' },
 ];
 
-export function SoDoChonGiuong({
+export function SoDoChonGiuong<T extends ONhoGiuong>({
   giuong, maGiuongDangChon, dangTai = false, sucChua, onChon,
-}: SoDoChonGiuongProps) {
+}: SoDoChonGiuongProps<T>) {
   if (dangTai) {
     return (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

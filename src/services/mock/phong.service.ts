@@ -38,9 +38,16 @@ export function tinhQuyCho(maPhong: string): ThongKeQuyCho {
     soGiuongDangTamGiu,
     soGiuongNgungKhaiThac,
     soChoKhaDung: soGiuongThietKe - soGiuongDaCap - soGiuongDangTamGiu - soGiuongNgungKhaiThac,
-    // Ở P1 chưa có XEP_PHONG nên số SV đang ở = số giường đã cấp.
-    // Từ P3 sẽ đọc từ bảng XEP_PHONG trạng thái DANG_O.
-    soSinhVienDangO: soGiuongDaCap,
+    /*
+     * Đọc từ XEP_PHONG chứ không suy từ số giường đã cấp (giải quyết TD-02).
+     *
+     * Tới P3 Bước 4 hai con số này mới thực sự khác nhau: một giường "Đã cấp"
+     * có thể đang ở trạng thái "Chờ nhận phòng" — chỗ đã giữ nhưng chưa có ai
+     * thực sự ở. Đếm cả hai như nhau sẽ báo phòng đông hơn thực tế.
+     */
+    soSinhVienDangO: db().xepPhong.filter(
+      (x) => x.trangThai === 'DANG_O' && giuong.some((g) => g.maGiuong === x.maGiuong),
+    ).length,
   };
 }
 
