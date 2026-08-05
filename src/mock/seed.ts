@@ -9,8 +9,8 @@
 import { CAU_HINH, sinhMaGiuong, sinhMaPhong } from '@/config/constants';
 import { tinhDiemUuTien, tinhTongLePhi } from '@/config/constants';
 import type {
-  DayNha, DonDangKy, DonViDaoTao, DotDangKy, GiaPhong, Giuong, HocKy, KhoaHoc,
-  KhuKtx, KyLuat, Lop, LoaiPhong, LoaiThietBi, NamHoc, Nganh, NguoiDung,
+  DayNha, DonDangKy, DonViDaoTao, DotDangKy, GiaPhong, Giuong, HocKy, HopDong,
+  KhoaHoc, KhuKtx, KyLuat, Lop, LoaiPhong, LoaiThietBi, NamHoc, Nganh, NguoiDung,
   NhanVienQuanLy, NhatKyKiemToan, NhomUuTien, Phong, SinhVien, ThietBi,
   XepPhong, YeuCauSuaChua,
 } from '@/types';
@@ -72,6 +72,19 @@ export interface DuLieuMau {
   xepPhong: XepPhong[];
   /** BR-09: bản ghi CHỈ ĐỌC — không có thao tác sửa/xóa ở bất kỳ tầng nào. */
   nhatKyKiemToan: NhatKyKiemToan[];
+  /**
+   * P4.1 — CỐ Ý ĐỂ RỖNG.
+   *
+   * Không sinh hợp đồng mẫu vì dữ liệu hiện có 155 sinh viên mang tới 7 bản ghi
+   * lưu trú còn hiệu lực (TD-05). Sinh 1 hợp đồng cho mỗi bản ghi sẽ vi phạm ràng
+   * buộc "mỗi sinh viên tối đa một hợp đồng đang hiệu lực" (CDM v2 §3.12) ngay
+   * trong dữ liệu; sinh 1 hợp đồng mỗi sinh viên lại tạo quan hệ giả với các bản
+   * ghi lưu trú còn lại.
+   *
+   * Người dùng tạo hợp đồng đầu tiên qua chức năng "Tạo hợp đồng". Bộ dữ liệu
+   * trình diễn riêng sẽ được dựng sau khi TD-05 được xử lý.
+   */
+  hopDong: HopDong[];
 }
 
 export function sinhDuLieuMau(): DuLieuMau {
@@ -773,5 +786,7 @@ export function sinhDuLieuMau(): DuLieuMau {
     kyLuat, loaiThietBi, thietBi, yeuCauSuaChua,
     giaPhong, dotDangKy, donDangKy,
     xepPhong, nhatKyKiemToan,
+    // Cố ý rỗng — xem ghi chú tại khai báo DuLieuMau.hopDong
+    hopDong: [],
   };
 }

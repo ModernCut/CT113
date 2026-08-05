@@ -202,3 +202,21 @@ export {
   kiemTraCheckIn, kiemTraCheckOut, kiemTraChuyenPhong, kiemTraGiuongNhanDuoc,
   kiemTraHuyChoChuaNhan,
 } from './luu-tru.validator';
+
+
+/* ── P4.1: Quản lý hợp đồng lưu trú ── */
+
+export { hopDongService } from './hop-dong.service';
+
+export type {
+  HopDongChiTiet, HopDongCoThongTin, ThamSoTaoHopDong, UngVienKyHopDong,
+} from './hop-dong.service';
+
+/*
+ * Chỉ xuất những hàm mà màn hình hoặc bộ kiểm thử thực sự gọi tới.
+ * kiemTraDuDieuKienKyHopDong và kiemTraTrungHopDong chỉ phục vụ nội bộ
+ * hop-dong.service.ts nên không mở ra ngoài.
+ */
+export {
+  kiemTraKichHoat, kiemTraMocThoiGian, kiemTraSua, kiemTraThanhLy, kiemTraXoa,
+} from './hop-dong.validator';

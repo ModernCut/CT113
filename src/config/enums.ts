@@ -511,11 +511,20 @@ export const MUC_DO_KY_LUAT_CHAN_DANG_KY: MucDoKyLuat[] = ['BUOC_ROI_KTX'];
 
 /* ─────────────────────────── A14. Hợp đồng ─────────────────────────── */
 
+/**
+ * TRẠNG THÁI HỢP ĐỒNG — GIÁ TRỊ ĐƯỢC PHÉP LƯU.
+ *
+ * Chỉ ba giá trị này tồn tại trong dữ liệu. "Sắp hết hạn" và "Đã hết hạn" KHÔNG
+ * nằm ở đây vì chúng là hệ quả của việc SO SÁNH THỜI GIAN, không phải quyết định
+ * của ai — xem TrangThaiHopDongHienThi bên dưới.
+ *
+ * Thu hẹp enum ở tầng kiểu (thay vì chỉ ràng buộc trong service) để TypeScript
+ * chặn ngay lúc biên dịch nếu có người gán `trangThai = 'SAP_HET_HAN'`. Cùng
+ * khuôn với cặp TrangThaiDot / TrangThaiDotHienThi ở P3 Bước 1.
+ */
 export const TrangThaiHopDong = {
   DU_THAO: 'DU_THAO',
   DANG_HIEU_LUC: 'DANG_HIEU_LUC',
-  SAP_HET_HAN: 'SAP_HET_HAN',
-  DA_HET_HAN: 'DA_HET_HAN',
   DA_THANH_LY: 'DA_THANH_LY',
 } as const;
 export type TrangThaiHopDong = (typeof TrangThaiHopDong)[keyof typeof TrangThaiHopDong];
@@ -523,10 +532,73 @@ export type TrangThaiHopDong = (typeof TrangThaiHopDong)[keyof typeof TrangThaiH
 export const TRANG_THAI_HOP_DONG_META: Record<TrangThaiHopDong, EnumMeta> = {
   DU_THAO: { label: 'Dự thảo', variant: 'muted' },
   DANG_HIEU_LUC: { label: 'Đang hiệu lực', variant: 'success' },
-  SAP_HET_HAN: { label: 'Sắp hết hạn', variant: 'warning' },
-  DA_HET_HAN: { label: 'Đã hết hạn', variant: 'destructive' },
   DA_THANH_LY: { label: 'Đã thanh lý', variant: 'secondary' },
 };
+
+/**
+ * TRẠNG THÁI HỢP ĐỒNG ĐỂ HIỂN THỊ — trường TÍNH TOÁN, không lưu.
+ *
+ * Bằng ba giá trị lưu trữ cộng "Sắp hết hạn" và "Đã hết hạn". CDM v2 §3.12 và
+ * Từ điển §A14 đều ghi rõ hai giá trị này là trạng thái tính toán và "không cho
+ * phép set thủ công"; UC-23 bước 5 nói hệ thống TỰ TÍNH chúng.
+ */
+export const TrangThaiHopDongHienThi = {
+  ...TrangThaiHopDong,
+  SAP_HET_HAN: 'SAP_HET_HAN',
+  DA_HET_HAN: 'DA_HET_HAN',
+} as const;
+export type TrangThaiHopDongHienThi =
+  (typeof TrangThaiHopDongHienThi)[keyof typeof TrangThaiHopDongHienThi];
+
+export const TRANG_THAI_HOP_DONG_HIEN_THI_META: Record<TrangThaiHopDongHienThi, EnumMeta> = {
+  ...TRANG_THAI_HOP_DONG_META,
+  SAP_HET_HAN: { label: 'Sắp hết hạn', variant: 'warning' },
+  DA_HET_HAN: { label: 'Đã hết hạn', variant: 'destructive' },
+};
+
+/**
+ * Suy ra trạng thái hiển thị của hợp đồng tại một thời điểm.
+ *
+ * Chỉ hợp đồng ĐANG HIỆU LỰC mới có khái niệm sắp hết hạn / đã hết hạn. Dự thảo
+ * chưa ký và hợp đồng đã thanh lý giữ nguyên trạng thái của chúng dù mốc thời
+ * gian có trôi qua.
+ *
+ * `soNgayCanhBao` lấy từ CAU_HINH.NGUONG_SAP_HET_HAN_NGAY — truyền vào thay vì
+ * import để file enum không phụ thuộc ngược lên file cấu hình tham số.
+ */
+export function tinhTrangThaiHopDong(
+  hd: { trangThai: TrangThaiHopDong; ngayBatDau: string; ngayKetThuc: string },
+  soNgayCanhBao: number,
+  thoiDiem: Date = new Date(),
+): TrangThaiHopDongHienThi {
+  if (hd.trangThai !== 'DANG_HIEU_LUC') return hd.trangThai;
+
+  const conLaiNgay =
+    (new Date(hd.ngayKetThuc).getTime() - thoiDiem.getTime()) / 86_400_000;
+
+  if (conLaiNgay < 0) return 'DA_HET_HAN';
+  if (conLaiNgay <= soNgayCanhBao) return 'SAP_HET_HAN';
+  return 'DANG_HIEU_LUC';
+}
+
+/**
+ * Máy trạng thái hợp đồng — một chiều, cùng tinh thần BR-05.
+ *
+ *   Dự thảo ──[kích hoạt]──> Đang hiệu lực ──[thanh lý]──> Đã thanh lý
+ *      └──────────────────[thanh lý / hủy dự thảo]──────────────┘
+ */
+export const CHUYEN_TRANG_THAI_HOP_DONG_HOP_LE: Record<TrangThaiHopDong, TrangThaiHopDong[]> = {
+  DU_THAO: ['DANG_HIEU_LUC', 'DA_THANH_LY'],
+  DANG_HIEU_LUC: ['DA_THANH_LY'],
+  DA_THANH_LY: [],
+};
+
+export function laChuyenTrangThaiHopDongHopLe(
+  tu: TrangThaiHopDong,
+  den: TrangThaiHopDong,
+): boolean {
+  return CHUYEN_TRANG_THAI_HOP_DONG_HOP_LE[tu].includes(den);
+}
 
 /* ─────────────────────────── A15. Enum phụ ─────────────────────────── */
 
@@ -565,6 +637,10 @@ export const HanhDongKiemToan = {
   CHECK_IN: 'CHECK_IN',
   CHECK_OUT: 'CHECK_OUT',
   CHUYEN_PHONG: 'CHUYEN_PHONG',
+  /* ── P4.1: vòng đời hợp đồng (CDM v2 §3.12 — "mọi thay đổi trạng thái ghi log") ── */
+  TAO_HOP_DONG: 'TAO_HOP_DONG',
+  KICH_HOAT_HOP_DONG: 'KICH_HOAT_HOP_DONG',
+  THANH_LY_HOP_DONG: 'THANH_LY_HOP_DONG',
   THAY_DOI_DANH_MUC: 'THAY_DOI_DANH_MUC',
   CAU_HINH_BANG_GIA: 'CAU_HINH_BANG_GIA',
   CHUYEN_TRANG_THAI_KHONG_HOP_LE: 'CHUYEN_TRANG_THAI_KHONG_HOP_LE',
@@ -579,6 +655,9 @@ export const HANH_DONG_KIEM_TOAN_META: Record<HanhDongKiemToan, EnumMeta> = {
   CHECK_IN: { label: 'Nhận phòng', variant: 'success' },
   CHECK_OUT: { label: 'Trả phòng', variant: 'secondary' },
   CHUYEN_PHONG: { label: 'Chuyển phòng', variant: 'info' },
+  TAO_HOP_DONG: { label: 'Tạo hợp đồng', variant: 'muted' },
+  KICH_HOAT_HOP_DONG: { label: 'Kích hoạt hợp đồng', variant: 'success' },
+  THANH_LY_HOP_DONG: { label: 'Thanh lý hợp đồng', variant: 'destructive' },
   THAY_DOI_DANH_MUC: { label: 'Thay đổi danh mục', variant: 'info' },
   CAU_HINH_BANG_GIA: { label: 'Cấu hình bảng giá', variant: 'info' },
   CHUYEN_TRANG_THAI_KHONG_HOP_LE: { label: 'Chuyển trạng thái không hợp lệ', variant: 'destructive' },

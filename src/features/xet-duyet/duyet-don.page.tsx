@@ -4,6 +4,7 @@ import {
   CheckCircle2, ClipboardCheck, ClipboardList, Clock, Eye, MessageSquareWarning,
   MoreHorizontal, XCircle,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { DataTable, type CotBang } from '@/components/shared/data-table';
 import { PageHeader } from '@/components/shared/page-header';
@@ -32,7 +33,15 @@ export function DuyetDonPage() {
   const bang = useTableState({ soDong: 20 });
   const xd = useXetDuyet(bang);
 
-  const [xemChiTiet, setXemChiTiet] = useState<string | null>(null);
+  /*
+   * Cho phép mở thẳng một hồ sơ qua đường dẫn `?maDon=...`, phục vụ liên kết tra
+   * cứu nhanh từ màn hình Hợp đồng. Đọc query một lần lúc dựng state để người
+   * dùng đóng hộp thoại thì nó không tự mở lại.
+   */
+  const [thamSoUrl] = useSearchParams();
+  const [xemChiTiet, setXemChiTiet] = useState<string | null>(
+    () => thamSoUrl.get('maDon'),
+  );
   const [xacNhanDuyet, setXacNhanDuyet] = useState<HoSoXetDuyet | null>(null);
   const [xacNhanDuyetLoat, setXacNhanDuyetLoat] = useState(false);
   const [cheDoXuLy, setCheDoXuLy] = useState<CheDoXuLy | null>(null);

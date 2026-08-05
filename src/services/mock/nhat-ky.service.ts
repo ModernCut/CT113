@@ -21,6 +21,8 @@ export const LoaiDoiTuongKiemToan = {
   DON_DANG_KY: 'DonDangKy',
   /** P3 Bước 4: mốc nhận phòng / trả phòng / chuyển phòng. */
   XEP_PHONG: 'XepPhong',
+  /** P4.1: mốc tạo / kích hoạt / thanh lý hợp đồng. */
+  HOP_DONG: 'HopDong',
 } as const;
 export type LoaiDoiTuongKiemToan =
   (typeof LoaiDoiTuongKiemToan)[keyof typeof LoaiDoiTuongKiemToan];

@@ -250,6 +250,13 @@ export interface XepPhong extends DauVetThoiGian {
   maGiuong: string;
   maHocKy: string;
   maDon: string;
+  /**
+   * Hợp đồng bao bản ghi lưu trú này. Một hợp đồng bao NHIỀU XepPhong — sinh viên
+   * chuyển phòng giữa kỳ thì hợp đồng không đổi, chỉ sinh bản ghi lưu trú mới.
+   *
+   * ĐÂY LÀ CHIỀU ĐÚNG ĐỂ TRA PHÒNG HIỆN TẠI: đi từ hợp đồng sang XepPhong còn hiệu
+   * lực, KHÔNG đọc HopDong.maPhong (đó là ảnh chụp lúc ký). Xem ADR-001.
+   */
   maHopDong?: string;
   /** Ngày bản ghi bắt đầu hiệu lực — thời điểm đơn được duyệt. */
   ngayVao: string;
@@ -278,7 +285,13 @@ export interface HopDong extends DauVetThoiGian {
   /** PK. HD-[năm]-[STT 5 chữ số] — VD HD-2026-00042 */
   maHopDong: string;
   maSinhVien: string;
-  /** Phòng TẠI THỜI ĐIỂM KÝ. Phòng hiện tại luôn đọc từ XepPhong (chống lệch dữ liệu). */
+  /**
+   * Phòng TẠI THỜI ĐIỂM KÝ — ảnh chụp lịch sử, KHÔNG đổi khi sinh viên chuyển phòng.
+   *
+   * Phòng hiện tại không được lưu ở đây mà luôn tính từ bản ghi XepPhong còn hiệu
+   * lực của sinh viên. Đây là quy tắc kiến trúc chính thức: không tồn tại hai nguồn
+   * sự thật cho cùng một dữ liệu. Xem ADR-001.
+   */
   maPhong: string;
   ngayBatDau: string;
   ngayKetThuc: string;

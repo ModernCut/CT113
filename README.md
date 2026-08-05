@@ -34,6 +34,7 @@ npm run test p3-buoc1     # chỉ chạy bộ P3 bước 1
 npm run test p3-buoc2     # chỉ chạy bộ P3 bước 2
 npm run test p3-buoc3     # chỉ chạy bộ P3 bước 3
 npm run test p3-buoc4     # chỉ chạy bộ P3 bước 4
+npm run test p4-buoc1     # chỉ chạy bộ P4 bước 1 (hợp đồng)
 ```
 
 Các bộ test nằm ở `tests/`, chạy trực tiếp trên tầng service với mock DB.
@@ -155,22 +156,23 @@ src/
 | **P1** | **Danh mục**: Khu, Dãy nhà, Loại phòng, Phòng, Giường, Sơ đồ giường, Học vụ (Năm học → Lớp), Nhân viên | ✅ **Hoàn thành** |
 | **P2** | **Đối tượng & tài sản**: Sinh viên (chi tiết, import/export, kỷ luật, nhóm ưu tiên), Loại thiết bị, Thiết bị, Phân bổ tài sản, Yêu cầu sửa chữa | ✅ **Hoàn thành** |
 | **P3** | ⭐ **Lõi nghiệp vụ**: Đợt đăng ký · Đăng ký + Giữ chỗ 10 phút · Xét duyệt + Xếp phòng · Nhận/Trả/Chuyển phòng | ✅ **Hoàn thành** (4 bước) |
-| P4 | Quản lý tài chính: Hóa đơn, Chi tiết hóa đơn, Thanh toán, Hoàn tiền | ⏳ |
+| **P4** | **Hợp đồng & tài chính** — chia bốn bước, xem bảng dưới | 🔄 **Đang làm** (xong P4.1) |
 | P5 | Dashboard & báo cáo: Thống kê, Biểu đồ, Dashboard, Báo cáo | ⏳ |
 
 Các màn hình chưa làm vẫn có route và hiển thị trang tạm ghi rõ thuộc phase nào —
 để thấy được toàn cảnh hệ thống ngay từ bây giờ.
 
-> **Hai hạng mục lõi nghiệp vụ chưa xếp lịch.** Cả hai đều thuộc use case UC-23 và
-> phụ thuộc thực thể `HOPDONG` (CDM v2 §3.12), chưa được xây ở P3:
->
-> | Hạng mục | Route | Vì sao chưa làm |
-> |---|---|---|
-> | Quản lý hợp đồng lưu trú | `/hop-dong`, `/hop-dong/cua-toi` | Chưa tới lượt trong 4 bước đã giao của P3 |
-> | Gia hạn lưu trú | (trong màn hình hợp đồng) | `NgayBatDau`/`NgayKetThuc` thuộc `HOPDONG`; thêm cột hạn trên `XEP_PHONG` sẽ tạo nguồn sự thật thứ hai — xem cảnh báo ở CDM v2 §3.12 |
->
-> Cần quyết định xếp vào P4 hay tách thành phase riêng trước khi bắt đầu tài chính,
-> vì hóa đơn ở P4 nhiều khả năng cần tham chiếu hợp đồng.
+### Lộ trình P4
+
+Thứ tự này bám theo CDM: hợp đồng làm trước vì hóa đơn và hoàn tiền đều tham chiếu tới nó.
+Làm ngược lại sẽ phải refactor khi các phân hệ bắt đầu liên kết.
+
+| Bước | Nội dung | Trạng thái |
+|---|---|---|
+| **P4.1** | **Quản lý hợp đồng lưu trú** (UC-23): danh sách · tạo · sửa dự thảo · kích hoạt · thanh lý · xóa dự thảo · chi tiết · hợp đồng của tôi | ✅ **Hoàn thành** (3 bước) |
+| P4.2 | Gia hạn hợp đồng | ⏳ |
+| P4.3 | Hóa đơn và Thanh toán | ⏳ |
+| P4.4 | Hoàn tiền, thanh lý hợp đồng và các nghiệp vụ liên quan | ⏳ |
 
 ### Màn hình P1 đã hoàn thành (13 màn hình)
 
@@ -307,6 +309,44 @@ const GIU_CHO_DEMO_GIAY: number | null = 30;   // null = 10 phút theo BR-02
 > `HOPDONG` và ghi rõ hợp đồng thay đổi khi "ký mới / **gia hạn** / thanh lý". Thêm cột hạn
 > trên `XEP_PHONG` sẽ tạo nguồn sự thật thứ hai — đúng thứ §3.12 cảnh báo. Gia hạn được
 > hoãn sang Bước 5 cùng hợp đồng (quyết định đã chốt).
+
+### Màn hình P4.1 đã hoàn thành
+
+| Màn hình | Route | Vai trò | Ghi chú |
+|---|---|---|---|
+| Quản lý hợp đồng | `/hop-dong` | NV, QTV | Danh sách, tạo, sửa dự thảo, kích hoạt; thanh lý và xóa chỉ QTV |
+| Chi tiết hợp đồng | (dialog) | NV, QTV | Hai cột phòng tách bạch + lịch sử lưu trú + nhật ký + liên kết nhanh |
+| Hợp đồng của tôi | `/hop-dong/cua-toi` | SV | Hợp đồng hiện tại, cảnh báo sắp/đã hết hạn, diễn biến |
+
+### Nghiệp vụ đã cài đặt ở P4.1
+
+| Quy tắc | Cài đặt |
+|---|---|
+| **ADR-001** | `HopDong.maPhong` là ảnh chụp lúc ký, **không đổi** khi chuyển phòng. Phòng hiện tại là trường tính toán đọc từ `XepPhong` còn hiệu lực. Có test và luồng UI kiểm chứng |
+| **Trạng thái tính toán** | `TrangThaiHopDong` chỉ lưu 3 giá trị (`DU_THAO`, `DANG_HIEU_LUC`, `DA_THANH_LY`); "Sắp hết hạn" và "Đã hết hạn" do `tinhTrangThaiHopDong()` suy ra. TypeScript **chặn lúc biên dịch** nếu có người cố lưu chúng |
+| **UC-23 G1** | Mỗi sinh viên tối đa một hợp đồng còn hiệu lực (tính cả bản dự thảo) |
+| **UC-23 G2** | `NgayKy ≤ NgayBatDau ≤ NgayKetThuc` |
+| **UC-23 G3** | Chỉ xóa được bản dự thảo; đã kích hoạt thì phải thanh lý |
+| **UC-23 G4** | Thanh lý bắt buộc có lý do ≥ 10 ký tự, ghi vào `GhiChu` và nhật ký |
+| **BR-09** | Mọi thay đổi trạng thái ghi nhật ký kiểm toán |
+| Quyền đọc | `chiTietChoSinhVien()` kiểm quyền sở hữu ở **tầng dịch vụ**, không để màn hình tự lọc |
+
+> **Dữ liệu mẫu không có hợp đồng nào.** Đây là chủ đích: sinh hợp đồng cho dữ liệu hiện tại
+> sẽ vi phạm ràng buộc "mỗi sinh viên một hợp đồng" (xem TD-05). Người dùng tạo hợp đồng
+> đầu tiên qua chức năng *Tạo hợp đồng* — nhờ vậy toàn bộ test cũng đi qua luồng nghiệp vụ thật.
+
+### Quyết định kiến trúc (ADR)
+
+Mọi quyết định ảnh hưởng kiến trúc, mô hình dữ liệu hoặc Business Rule được ghi thành ADR
+trong `doc/`, thay vì nằm rải rác trong README hay comment.
+
+| Mã | Chủ đề | Trạng thái |
+|---|---|---|
+| [ADR-001](doc/ADR-001-HopDong-MaPhong.md) | `HOPDONG.MaPhong` là ảnh chụp lịch sử, phòng hiện tại đọc từ `XEP_PHONG` | ✅ Đã chấp thuận |
+| ADR-002 | Bổ sung trạng thái `CHO_NHAN_PHONG` vào `TrangThaiXepPhong` | 📋 Backlog |
+| ADR-003 | Gia hạn lưu trú thực hiện qua Hợp đồng | 📋 Backlog — chặn P4.2 |
+
+Quy ước đánh số và tiêu chí "khi nào cần viết ADR" nằm ở cuối [ADR-001](doc/ADR-001-HopDong-MaPhong.md).
 
 ### Nợ kỹ thuật đã ghi nhận
 
